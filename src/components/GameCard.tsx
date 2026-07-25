@@ -104,7 +104,7 @@ function useTagTruncation(tags: string[]) {
   return { visibleCount, tagsRef };
 }
 
-export default function GameCard({ game }: { game: Game }) {
+export default function GameCard({ game, onContextMenu }: { game: Game; onContextMenu?: (e: React.MouseEvent) => void }) {
   const { state, dispatch } = useGame();
   const isRunning = state.runningIds.includes(game.id);
   const isSelected = state.selectedIds.includes(game.id);
@@ -159,6 +159,7 @@ export default function GameCard({ game }: { game: Game }) {
       className={`game-card${isBatch ? ' batch-mode' : ''}${isSelected ? ' selected' : ''}`}
       onClick={handleClick}
       onDoubleClick={handleDblClick}
+      onContextMenu={onContextMenu}
     >
       <div className="card-cover">
         {hasCover ? (

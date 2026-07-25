@@ -4,7 +4,6 @@ use std::io::Write;
 use std::sync::Mutex;
 
 #[derive(Eq, Hash, PartialEq, Clone, Copy)]
-#[allow(dead_code)]
 pub enum LogCategory {
     Operation,
     Game,
@@ -27,8 +26,6 @@ impl LogCategory {
 
 struct LogWriter {
     file: std::fs::File,
-    #[allow(dead_code)]
-    category: LogCategory,
 }
 
 use std::sync::LazyLock;
@@ -53,7 +50,7 @@ fn get_writer(
         let log_path = log_dir.join(category.file_name());
 
         if let Ok(f) = OpenOptions::new().create(true).append(true).open(&log_path) {
-            guard.insert(category.clone(), LogWriter { file: f, category });
+            guard.insert(category.clone(), LogWriter { file: f });
         } else {
             return None;
         }
@@ -83,18 +80,8 @@ pub fn info(category: LogCategory, module: &str, action: &str, detail: Value) {
     write_log(category, "INFO", module, action, detail);
 }
 
-#[allow(dead_code)]
-pub fn warn(category: LogCategory, module: &str, action: &str, detail: Value) {
-    write_log(category, "WARN", module, action, detail);
-}
-
 pub fn error(category: LogCategory, module: &str, action: &str, detail: Value) {
     write_log(category, "ERROR", module, action, detail);
-}
-
-#[allow(dead_code)]
-pub fn debug(category: LogCategory, module: &str, action: &str, detail: Value) {
-    write_log(category, "DEBUG", module, action, detail);
 }
 
 pub fn log_game_launch(game_id: &str, name: &str, path: &str) {
@@ -142,7 +129,6 @@ pub fn log_game_add(game_id: &str, name: &str) {
     );
 }
 
-#[allow(dead_code)]
 pub fn log_game_update(game_id: &str, name: &str) {
     info(
         LogCategory::Data,
@@ -152,7 +138,6 @@ pub fn log_game_update(game_id: &str, name: &str) {
     );
 }
 
-#[allow(dead_code)]
 pub fn log_game_delete(game_id: &str, name: &str) {
     info(
         LogCategory::Data,
@@ -188,7 +173,6 @@ pub fn log_screenshot_capture(
     }
 }
 
-#[allow(dead_code)]
 pub fn log_screenshot_import(game_id: &str, filename: &str) {
     info(
         LogCategory::Screenshot,
@@ -198,7 +182,6 @@ pub fn log_screenshot_import(game_id: &str, filename: &str) {
     );
 }
 
-#[allow(dead_code)]
 pub fn log_screenshot_delete(game_id: &str, filename: &str) {
     info(
         LogCategory::Screenshot,
@@ -208,7 +191,6 @@ pub fn log_screenshot_delete(game_id: &str, filename: &str) {
     );
 }
 
-#[allow(dead_code)]
 pub fn log_data_backup(path: &str, success: bool) {
     match success {
         true => info(
@@ -226,7 +208,6 @@ pub fn log_data_backup(path: &str, success: bool) {
     }
 }
 
-#[allow(dead_code)]
 pub fn log_data_restore(path: &str, success: bool) {
     match success {
         true => info(
@@ -244,7 +225,6 @@ pub fn log_data_restore(path: &str, success: bool) {
     }
 }
 
-#[allow(dead_code)]
 pub fn log_status_change(game_id: &str, name: &str, old_status: &str, new_status: &str) {
     info(
         LogCategory::Data,
@@ -259,7 +239,6 @@ pub fn log_status_change(game_id: &str, name: &str, old_status: &str, new_status
     );
 }
 
-#[allow(dead_code)]
 pub fn log_favorite_toggle(game_id: &str, name: &str, is_favorite: bool) {
     info(
         LogCategory::Data,
@@ -269,20 +248,6 @@ pub fn log_favorite_toggle(game_id: &str, name: &str, is_favorite: bool) {
             "game_id": game_id,
             "name": name,
             "is_favorite": is_favorite
-        }),
-    );
-}
-
-#[allow(dead_code)]
-pub fn log_covers_load(game_ids: &[String], success_count: usize, failed_count: usize) {
-    info(
-        LogCategory::System,
-        "covers",
-        "covers_load",
-        serde_json::json!({
-            "game_ids": game_ids,
-            "success_count": success_count,
-            "failed_count": failed_count
         }),
     );
 }

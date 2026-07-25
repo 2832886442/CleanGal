@@ -94,22 +94,40 @@ fn migrate_if_needed() -> Result<(), AppError> {
     Ok(())
 }
 
-/// 读取完整游戏数据（合并 games.json + rankings.json）
+/// 获取分类文件路径
+pub fn get_categories_path() -> PathBuf {
+    path_manager::categories_file()
+}
+
+/// 读取完整游戏数据（合并 games.json + rankings.json + categories.json）
 pub fn read_games() -> Result<AppData, AppError> {
     // 自动迁移旧格式
     migrate_if_needed()?;
 
     let games: Vec<Game> = read_json_file(&get_games_only_path())?;
     let rankings: Vec<Ranking> = read_json_file(&get_rankings_path())?;
+    let custom_categories: Vec<String> = read_json_file(&get_categories_path())?;
 
-    Ok(AppData { games, rankings })
+    Ok(AppData {
+        games,
+        rankings,
+        custom_categories,
+    })
 }
 
-/// 写入完整游戏数据到两个文件（用于备份/恢复等场景）
+/// 写入完整游戏数据到三个文件（用于备份/恢复等场景）
 pub fn write_games(data: &AppData) -> Result<(), AppError> {
     write_games_only(&data.games)?;
     write_rankings_only(&data.rankings)?;
+    write_categories_only(&data.custom_categories)?;
     Ok(())
+}
+
+/// 仅写入分类数据到 categories.json
+pub fn write_categories_only(categories: &[String]) -> Result<(), AppError> {
+    let content = serde_json::to_string_pretty(categories)
+        .map_err(|e| AppError::wrap(ErrorCode::DataSerializeFailed, "序列化分类数据失败", e))?;
+    atomic_write(&get_categories_path(), &content)
 }
 
 /// 仅写入游戏数据到 games.json

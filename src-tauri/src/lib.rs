@@ -175,6 +175,8 @@ pub fn run() {
             commands::save_settings,
             commands::set_startup,
             commands::batch_update_category,
+            commands::get_custom_categories,
+            commands::update_custom_categories,
             commands::quick_update_status,
             commands::search_bangumi,
             commands::fetch_bangumi_game,

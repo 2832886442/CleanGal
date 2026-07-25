@@ -128,6 +128,8 @@ pub async fn add_game(_app_handle: AppHandle, mut game: Game) -> Result<AppData,
 /// 更新游戏
 #[tauri::command]
 pub async fn update_game(mut game: Game) -> Result<AppData, String> {
+    let game_id = game.id.clone();
+    let game_name = game.name.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<AppData, AppError> {
         utils::validate_path(&game.path)?;
         // 处理封面：Base64 → 文件
@@ -146,6 +148,7 @@ pub async fn update_game(mut game: Game) -> Result<AppData, String> {
         data.games[pos] = game;
         data_store::write_games_only(&data.games)?;
         update_cache(&data);
+        crate::logger::log_game_update(&game_id, &game_name);
         debug!("游戏已更新, id: {}", data.games[pos].id);
         Ok(data)
     })
@@ -165,6 +168,13 @@ pub async fn delete_game(id: String) -> Result<AppData, String> {
     tauri::async_runtime::spawn_blocking(move || -> Result<AppData, AppError> {
         let mut data = get_cached_games()?;
         let count_before = data.games.len();
+        // 获取游戏名称用于日志
+        let game_name = data
+            .games
+            .iter()
+            .find(|g| g.id == id)
+            .map(|g| g.name.clone())
+            .unwrap_or_default();
         // 删除封面文件
         if let Some(game) = data.games.iter().find(|g| g.id == id) {
             crate::path_manager::delete_cover(&game.cover);
@@ -175,6 +185,7 @@ pub async fn delete_game(id: String) -> Result<AppData, String> {
         }
         data_store::write_games_only(&data.games)?;
         update_cache(&data);
+        crate::logger::log_game_delete(&id, &game_name);
         info!("游戏已删除, id: {}", id);
         Ok(data)
     })
@@ -216,6 +227,20 @@ pub async fn launch_game(
     let handle2 = app_handle.clone();
     let path2 = path.clone();
     let game_id2 = game_id.clone();
+
+    // 获取游戏名称用于日志
+    let game_name = match get_cached_games() {
+        Ok(data) => data
+            .games
+            .iter()
+            .find(|g| g.id == game_id2)
+            .map(|g| g.name.clone())
+            .unwrap_or_default(),
+        Err(_) => String::new(),
+    };
+
+    crate::logger::log_game_launch(&game_id2, &game_name, &path2);
+
     tauri::async_runtime::spawn(async move {
         info!("开始监控游戏进程: {} ({})", game_id2, path2);
         let exit_status = child.wait();
@@ -232,17 +257,25 @@ pub async fn launch_game(
 
         let update_result: Result<(), AppError> = (|| {
             let mut data = data_store::read_games()?;
+            let mut log_info: Option<(String, u64, u64)> = None;
             if let Some(game) = data.games.iter_mut().find(|g| g.id == game_id2) {
+                let old_time = game.play_time;
                 game.play_time += minutes;
                 game.last_play = Some(Local::now().format("%Y-%m-%d").to_string());
                 if game.status == "未游玩" {
                     game.status = "游玩中".to_string();
                 }
-                data_store::write_games_only(&data.games)?;
-                update_cache(&data);
+                log_info = Some((game.name.clone(), old_time, game.play_time));
+            }
+            data_store::write_games_only(&data.games)?;
+            update_cache(&data);
+            if let Some((name, old_time, new_time)) = log_info {
+                crate::logger::log_game_update_playtime(&game_id2, &name, old_time, new_time);
             }
             Ok(())
         })();
+
+        crate::logger::log_game_exit(&game_id2, &game_name, minutes);
 
         let event_payload = match &update_result {
             Ok(_) => serde_json::json!({
@@ -381,19 +414,20 @@ pub async fn backup_data() -> Result<String, String> {
         fs::write(&backup_file, &backup_json)
             .map_err(|e| AppError::wrap(ErrorCode::BackupFailed, "写入备份文件失败", e))?;
 
+        let path_str = backup_file.to_string_lossy().to_string();
+        crate::logger::log_data_backup(&path_str, true);
         info!(
             "数据备份完成: {}, 耗时 {}ms",
             backup_file.display(),
             start.elapsed().as_millis()
         );
-        Ok(backup_file.to_string_lossy().to_string())
+        Ok(path_str)
     })
     .await
     .unwrap_or_else(|e| {
-        Err(AppError::new(
-            ErrorCode::InternalError,
-            format!("任务执行失败: {}", e),
-        ))
+        let err_str = format!("任务执行失败: {}", e);
+        crate::logger::log_data_backup(&err_str, false);
+        Err(AppError::new(ErrorCode::InternalError, err_str))
     })
     .map_err(to_frontend_error)
 }
@@ -401,6 +435,7 @@ pub async fn backup_data() -> Result<String, String> {
 /// 恢复数据
 #[tauri::command]
 pub async fn restore_data(file_path: String) -> Result<(), String> {
+    let path = file_path.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), AppError> {
         let canonical = utils::validate_path(&file_path)?;
         let content = fs::read_to_string(&canonical)
@@ -419,15 +454,15 @@ pub async fn restore_data(file_path: String) -> Result<(), String> {
                 .map_err(|e| AppError::wrap(ErrorCode::RestoreFailed, "解析设置数据失败", e))?;
             data_store::write_settings(&settings_data)?;
         }
+        crate::logger::log_data_restore(&file_path, true);
         info!("数据恢复完成");
         Ok(())
     })
     .await
     .unwrap_or_else(|e| {
-        Err(AppError::new(
-            ErrorCode::InternalError,
-            format!("任务执行失败: {}", e),
-        ))
+        let err_str = format!("任务执行失败: {}", e);
+        crate::logger::log_data_restore(&path, false);
+        Err(AppError::new(ErrorCode::InternalError, err_str))
     })
     .map_err(to_frontend_error)
 }
@@ -542,14 +577,56 @@ pub async fn batch_update_category(
     .map_err(to_frontend_error)
 }
 
+/// 获取自定义分类列表
+#[tauri::command]
+pub async fn get_custom_categories() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, AppError> {
+        let data = get_cached_games()?;
+        Ok(data.custom_categories)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("获取分类失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+/// 更新自定义分类列表
+#[tauri::command]
+pub async fn update_custom_categories(categories: Vec<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, AppError> {
+        let mut data = get_cached_games()?;
+        data.custom_categories = categories.clone();
+        data_store::write_categories_only(&categories)?;
+        update_cache(&data);
+        info!("更新自定义分类: {} 个", categories.len());
+        Ok(categories)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("更新分类失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
 /// 快捷更新游戏状态
 #[tauri::command]
 pub async fn quick_update_status(game_id: String, status: String) -> Result<AppData, String> {
     tauri::async_runtime::spawn_blocking(move || -> Result<AppData, AppError> {
         let mut data = get_cached_games()?;
         let mut game_found = false;
+        let mut game_name = String::new();
+        let mut old_status = String::new();
         if let Some(game) = data.games.iter_mut().find(|g| g.id == game_id) {
-            game.status = status;
+            game_name = game.name.clone();
+            old_status = game.status.clone();
+            game.status = status.clone();
             game_found = true;
         }
         if !game_found {
@@ -557,6 +634,7 @@ pub async fn quick_update_status(game_id: String, status: String) -> Result<AppD
         }
         data_store::write_games_only(&data.games)?;
         update_cache(&data);
+        crate::logger::log_status_change(&game_id, &game_name, &old_status, &status);
         Ok(data)
     })
     .await
@@ -940,6 +1018,7 @@ pub async fn add_screenshot(game_id: String, source_path: String) -> Result<Vec<
             update_cache(&data);
         }
 
+        crate::logger::log_screenshot_import(&game_id, &filename);
         info!("截图已添加: {} -> {}", source_path, dest.display());
         #[cfg(debug_assertions)]
         eprintln!(
@@ -1289,6 +1368,7 @@ pub async fn delete_screenshot(game_id: String, filename: String) -> Result<Vec<
             data_store::write_games_only(&data.games)?;
             update_cache(&data);
         }
+        crate::logger::log_screenshot_delete(&game_id, &filename);
         Ok(vec![])
     })
     .await
@@ -1311,10 +1391,12 @@ pub async fn toggle_favorite(game_id: String) -> Result<bool, String> {
             .iter_mut()
             .find(|g| g.id == game_id)
             .ok_or_else(|| AppError::new(ErrorCode::GameNotFound, "游戏不存在"))?;
+        let game_name = game.name.clone();
         game.favorite = !game.favorite;
         let new_state = game.favorite;
         data_store::write_games_only(&data.games)?;
         update_cache(&data);
+        crate::logger::log_favorite_toggle(&game_id, &game_name, new_state);
         info!("收藏状态已切换: {} -> {}", game_id, new_state);
         Ok(new_state)
     })

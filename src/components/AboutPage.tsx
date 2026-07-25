@@ -175,6 +175,50 @@ export default function AboutPage() {
 
         <section className="about-page-section">
           <h2 className="about-page-section-title">
+            <Icon name="history" size={16} /> 更新日志
+          </h2>
+          <div className="about-page-card">
+            <div className="about-page-changelog">
+              <div className="about-page-changelog-version">
+                <span className="about-page-changelog-version-label">v1.3.5</span>
+                <span className="about-page-changelog-date">2026-07-25</span>
+              </div>
+              <ul className="about-page-changelog-list">
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag fix">修复</span>
+                  <span>右键快捷菜单（修改游戏/删除游戏/添加游戏/添加分类）无法正常使用的问题</span>
+                </li>
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag fix">修复</span>
+                  <span>添加分类右键菜单被 panel-section 遮挡的问题，改用 React Portal 挂载到 document.body</span>
+                </li>
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag fix">修复</span>
+                  <span>右键菜单点击外部区域时立即关闭，导致菜单项点击事件无法触发的问题</span>
+                </li>
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag feat">新增</span>
+                  <span>全面完善日志功能，所有游戏数据操作均写入日志文件</span>
+                </li>
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag feat">新增</span>
+                  <span>分类数据迁移至后端 Data 目录存储</span>
+                </li>
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag feat">新增</span>
+                  <span>自定义右键菜单：游戏界面添加游戏、修改/删除游戏、分类区域添加分类、排名界面创建/删除排名</span>
+                </li>
+                <li className="about-page-changelog-item">
+                  <span className="about-page-changelog-tag feat">新增</span>
+                  <span>技术栈从纯 JavaScript 升级为 TypeScript</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="about-page-section">
+          <h2 className="about-page-section-title">
             <Icon name="heart" size={16} /> 致谢
           </h2>
           <div className="about-page-card">

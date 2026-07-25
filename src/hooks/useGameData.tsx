@@ -67,7 +67,7 @@ const initialState: GameState = {
   runningIds: [],
   currentPage: 1,
   pageSize: parseInt(localStorage.getItem('pageSize') || '24', 10),
-  customCategories: JSON.parse(localStorage.getItem('customCategories') || '[]'),
+  customCategories: [],
   tagSearchKeyword: '',
   loading: null,
 };
@@ -109,7 +109,6 @@ function gameReducer(state: GameState, action: GameAction): GameState {
     case 'REMOVE_RUNNING':
       return { ...state, runningIds: state.runningIds.filter(id => id !== action.payload) };
     case 'SET_CUSTOM_CATEGORIES':
-      localStorage.setItem('customCategories', JSON.stringify(action.payload));
       return { ...state, customCategories: action.payload as string[] };
     case 'SET_TAG_SEARCH':
       return { ...state, tagSearchKeyword: action.payload as string };

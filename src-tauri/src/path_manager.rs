@@ -356,6 +356,11 @@ pub fn rankings_file() -> PathBuf {
     data_root().join("rankings.json")
 }
 
+/// 自定义分类数据文件路径
+pub fn categories_file() -> PathBuf {
+    data_root().join("categories.json")
+}
+
 pub fn cover_dir() -> PathBuf {
     data_root().join("CoverArt")
 }

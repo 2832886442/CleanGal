@@ -1,14 +1,29 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useGame } from '../hooks/useGameData';
 import { escapeHtml, debounce } from '../utils';
 import Icon from './Icon';
+import ContextMenu from './ContextMenu';
 
-export default function Panel() {
+export default function Panel({ onManageCats }: { onManageCats?: () => void }) {
   const { state, dispatch, getCategories, getTags } = useGame();
   const [tagSearch, setTagSearch] = useState('');
 
   const categories = useMemo(() => getCategories(), [getCategories]);
   const tags = useMemo(() => getTags(), [getTags]);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: any[] } | null>(null);
+
+  const handleCategoryContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [{
+        label: '添加分类',
+        icon: 'plus',
+        onClick: () => { if (onManageCats) { onManageCats(); } setMenu(null); }
+      }]
+    });
+  }, [onManageCats]);
 
   const filteredTags = useMemo(() => {
     let sorted = Object.keys(tags).sort();
@@ -51,12 +66,13 @@ export default function Panel() {
             onChange={(e) => handleSearch(e.target.value)} />
         </div>
       </div>
-      <div className="panel-section panel-section-cats">
+      <div className="panel-section panel-section-cats" onContextMenu={handleCategoryContextMenu}>
         <div className="panel-section-title">分类</div>
         <div className="panel-section-scroll">
           {Object.keys(categories).sort().map(cat => (
             <div key={cat} className={`panel-cat-item${state.filters.category === cat && !state.filters.favorites && isGames ? ' active' : ''}`}
-              onClick={() => handleCategoryClick(cat)}>
+              onClick={() => handleCategoryClick(cat)}
+              onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
               {escapeHtml(cat)}
               <span className="panel-cat-count">{categories[cat]}</span>
             </div>
@@ -85,6 +101,7 @@ export default function Panel() {
         <span className="panel-footer-text">本地运行</span>
         <span className="panel-footer-count">{state.games.length} 款 · 收藏 {state.games.filter(g => g.favorite).length}</span>
       </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </aside>
   );
 }

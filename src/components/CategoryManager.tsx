@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { useGame } from '../hooks/useGameData';
 import { escapeHtml } from '../utils';
 import { showToast } from './Toast';
@@ -12,14 +13,20 @@ export default function CategoryManager({ onClose }: { onClose: () => void }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     const name = newCatName.trim();
     if (!name) { showToast('warning', '请输入分类名称'); return; }
     if (Object.keys(categories).includes(name)) { showToast('warning', '分类已存在'); return; }
-    const newCats = [...state.customCategories, name];
-    dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: newCats });
-    setNewCatName('');
-    showToast('success', '分类已添加');
+
+    try {
+      const newCats = [...state.customCategories, name];
+      await invoke('update_custom_categories', { categories: newCats });
+      dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: newCats });
+      setNewCatName('');
+      showToast('success', '分类已添加');
+    } catch (e) {
+      showToast('error', `添加分类失败: ${e}`);
+    }
   };
 
   const handleStartRename = (cat: string) => {
@@ -27,25 +34,45 @@ export default function CategoryManager({ onClose }: { onClose: () => void }) {
     setRenameValue(cat);
   };
 
-  const handleRename = () => {
+  const handleRename = async () => {
     if (!renaming) return;
     const newName = renameValue.trim();
     if (!newName) { showToast('warning', '请输入分类名称'); return; }
     if (newName === renaming) { setRenaming(null); return; }
     if (Object.keys(categories).includes(newName)) { showToast('warning', '分类已存在'); return; }
-    const newCats = state.customCategories.map(c => c === renaming ? newName : c);
-    dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: newCats });
-    dispatch({ type: 'BATCH_UPDATE_CATEGORY', payload: { gameIds: state.games.filter(g => g.category === renaming).map(g => g.id), category: newName } });
-    setRenaming(null);
-    showToast('success', '分类已重命名');
+
+    try {
+      const gameIds = state.games.filter(g => g.category === renaming).map(g => g.id);
+      if (gameIds.length > 0) {
+        await invoke('batch_update_category', { gameIds, category: newName });
+      }
+      const newCats = state.customCategories.map(c => c === renaming ? newName : c);
+      await invoke('update_custom_categories', { categories: newCats });
+      dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: newCats });
+      dispatch({ type: 'BATCH_UPDATE_CATEGORY', payload: { gameIds, category: newName } });
+      setRenaming(null);
+      showToast('success', '分类已重命名');
+    } catch (e) {
+      showToast('error', `重命名分类失败: ${e}`);
+    }
   };
 
-  const handleDelete = (cat: string) => {
+  const handleDelete = async (cat: string) => {
     if (!confirm(`确定要删除分类"${cat}"吗?相关游戏将移至"未分类"`)) return;
-    const newCats = state.customCategories.filter(c => c !== cat);
-    dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: newCats });
-    dispatch({ type: 'BATCH_UPDATE_CATEGORY', payload: { gameIds: state.games.filter(g => g.category === cat).map(g => g.id), category: '未分类' } });
-    showToast('success', '分类已删除');
+
+    try {
+      const gameIds = state.games.filter(g => g.category === cat).map(g => g.id);
+      if (gameIds.length > 0) {
+        await invoke('batch_update_category', { gameIds, category: '未分类' });
+      }
+      const newCats = state.customCategories.filter(c => c !== cat);
+      await invoke('update_custom_categories', { categories: newCats });
+      dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: newCats });
+      dispatch({ type: 'BATCH_UPDATE_CATEGORY', payload: { gameIds, category: '未分类' } });
+      showToast('success', '分类已删除');
+    } catch (e) {
+      showToast('error', `删除分类失败: ${e}`);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

@@ -22,6 +22,7 @@ import { formatError } from './utils';
 
 interface GetGamesResult {
   games: Game[];
+  custom_categories?: string[];
 }
 
 interface GetGameCoversResult {
@@ -73,9 +74,23 @@ function AppInner() {
       }
       const cats: string[] = [];
       (data.games || []).forEach((g: Game) => { if (g.category && g.category !== '未分类' && !cats.includes(g.category)) cats.push(g.category); });
-      const stored = JSON.parse(localStorage.getItem('customCategories') || '[]');
-      const merged = [...new Set([...stored, ...cats])];
-      dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: merged });
+      const stored = data.custom_categories || [];
+      
+      let merged = [...new Set([...stored, ...cats])];
+      
+      const oldLocalCats = localStorage.getItem('customCategories');
+      if (oldLocalCats && stored.length === 0) {
+        try {
+          const parsed: string[] = JSON.parse(oldLocalCats);
+          const migrated = [...new Set([...parsed, ...cats])];
+          merged = migrated;
+          dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: migrated });
+          invoke('update_custom_categories', { categories: migrated }).catch(() => {});
+          localStorage.removeItem('customCategories');
+        } catch (e) { console.warn('迁移旧分类数据失败:', e); }
+      } else {
+        dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: merged });
+      }
     } catch (e) {
       showToast('error', formatError('加载游戏数据', e));
     } finally {
@@ -172,13 +187,17 @@ function AppInner() {
   const isRankingView = state.activeNav === 'ranking';
   const isFullscreenView = state.activeNav === 'welcome' || state.activeNav === 'overview' || state.activeNav === 'about';
 
+  const handleAppContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+  }, []);
+
   return (
-    <div className="app">
+    <div className="app" onContextMenu={handleAppContextMenu}>
       <Sidebar
         onAddGame={handleAddGame}
         onManageCats={() => setShowCats(true)}
       />
-      {!isFullscreenView && !isRankingView && state.activeNav !== 'settings' && <Panel />}
+      {!isFullscreenView && !isRankingView && state.activeNav !== 'settings' && <Panel onManageCats={() => setShowCats(true)} />}
       <main className="main-content">
         {isGamesView && <Toolbar />}
         {isGamesView && (
@@ -198,7 +217,7 @@ function AppInner() {
         ) : state.activeNav === 'settings' ? (
           <SettingsPage />
         ) : (
-          <GameGrid onShowDetail={setShowDetail} />
+          <GameGrid onShowDetail={setShowDetail} onAddGame={handleAddGame} onEditGame={handleEditGame} onDeleteGame={handleDeleteGame} />
         )}
       </main>
 

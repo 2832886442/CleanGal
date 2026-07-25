@@ -2288,10 +2288,11 @@
 
 .toast {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 280px;
-  max-width: 400px;
+  max-width: 450px;
+  max-height: 200px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
@@ -2304,6 +2305,7 @@
   transition: opacity var(--transition), transform var(--transition);
   pointer-events: auto;
   border-left: 3px solid var(--text-muted);
+  overflow: hidden;
 }
 
 .toast.show {
@@ -2351,6 +2353,11 @@
 
 .toast-msg {
   flex: 1;
+  word-break: break-all;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  overflow-y: auto;
+  max-height: 160px;
 }
 
 /* ==================== 全局加载器 ==================== */
@@ -3989,6 +3996,65 @@ select option {
   margin-top: 1px;
 }
 
+/* ---- 更新日志 ---- */
+.about-page-changelog {
+  margin-top: 4px;
+}
+
+.about-page-changelog-version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.about-page-changelog-version-label {
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.about-page-changelog-date {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.about-page-changelog-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-page-changelog-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.about-page-changelog-tag {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.about-page-changelog-tag.fix {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.about-page-changelog-tag.feat {
+  background: rgba(34, 197, 94, 0.1);
+  color: #22c55e;
+}
+
 /* ---- 致谢标签 ---- */
 .about-page-thanks {
   display: flex;
@@ -4068,4 +4134,67 @@ select option {
   .about-page-title {
     font-size: var(--fs-xl);
   }
+}
+
+/* ============================================================
+   右键菜单 (ContextMenu)
+   ============================================================ */
+.context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 160px;
+  max-width: 220px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  overflow: hidden;
+  animation: contextMenuFadeIn 0.12s ease-out;
+}
+
+@keyframes contextMenuFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast), color var(--transition-fast);
+  text-align: left;
+}
+
+.context-menu-item:hover {
+  background: var(--bg-card-hover);
+}
+
+.context-menu-item-danger {
+  color: var(--danger);
+}
+
+.context-menu-item-danger:hover {
+  background: var(--danger-bg);
+}
+
+.context-menu-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 4px 0;
 }

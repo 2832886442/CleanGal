@@ -16,7 +16,7 @@
 
     <div class="ranking-layout">
       <!-- Sidebar -->
-      <div class="ranking-sidebar">
+      <div class="ranking-sidebar" @contextmenu.prevent="handleSidebarContextMenu">
         <div class="ranking-list-header"><span class="ranking-list-title">我的排名</span></div>
         <div class="ranking-list">
           <div v-if="rankings.length === 0" class="ranking-empty">
@@ -28,7 +28,7 @@
             <span class="ranking-empty-hint">点击上方按钮创建</span>
           </div>
           <div v-for="r in rankings" :key="r.id" class="ranking-item" :class="{ active: selected?.id === r.id }"
-            @click="selectRanking(r)">
+            @click="selectRanking(r)" @contextmenu.prevent.stop="handleRankingContextMenu($event, r)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <path
                 d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z" />
@@ -359,6 +359,19 @@
       </div>
     </div>
   </div>
+
+  <!-- Context Menu -->
+  <Teleport to="body">
+    <div v-if="showContextMenu" class="context-menu" :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }" @click.stop>
+      <button v-for="(item, idx) in contextMenu.items" :key="idx" class="context-menu-item" :class="{ 'context-menu-item-danger': item.danger }" @click="item.onClick(); showContextMenu = false;">
+        <svg v-if="item.icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path v-if="item.icon === 'plus'" d="M12 5v14M5 12h14" />
+          <path v-if="item.icon === 'trash-2'" d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+        <span>{{ item.label }}</span>
+      </button>
+    </div>
+  </Teleport>
 </template>
 
 <script setup>
@@ -429,6 +442,8 @@ const rowMenuLevel = ref(null);
 const rankingMainRef = ref(null);
 const dragFloatRef = ref(null);
 const bgmInputRef = ref(null);
+const contextMenu = ref({ x: 0, y: 0, items: [] });
+const showContextMenu = ref(false);
 
 /* ---------- Bangumi 搜索添加 ---------- */
 const showBgmSearch = ref(false);
@@ -646,6 +661,46 @@ async function deleteRanking(id, name) {
     if (selected.value?.id === id) { selected.value = null; bridgeState.selectedRanking = null; }
     toast('success', `排名「${name}」已删除`);
   } catch (e) { toast('error', e.toString()); }
+}
+
+function handleSidebarContextMenu(e) {
+  contextMenu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [{
+      label: '创建排名',
+      icon: 'plus',
+      onClick: () => { showCreateModal.value = true; showContextMenu.value = false; }
+    }]
+  };
+  showContextMenu.value = true;
+  setTimeout(() => document.addEventListener('click', handleClickOutside, { once: true }), 0);
+}
+
+function handleRankingContextMenu(e, r) {
+  contextMenu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [{
+      label: '删除排名',
+      icon: 'trash-2',
+      danger: true,
+      onClick: () => { deleteRanking(r.id, r.name); showContextMenu.value = false; }
+    }]
+  };
+  showContextMenu.value = true;
+  setTimeout(() => document.addEventListener('click', handleClickOutside, { once: true }), 0);
+}
+
+function closeContextMenu() {
+  showContextMenu.value = false;
+}
+
+function handleClickOutside(e) {
+  const menu = document.querySelector('.context-menu');
+  if (menu && !menu.contains(e.target)) {
+    showContextMenu.value = false;
+  }
 }
 
 /* ---------- 等级操作 ---------- */

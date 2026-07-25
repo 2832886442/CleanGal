@@ -69,6 +69,8 @@ pub struct AppData {
     pub games: Vec<Game>,
     #[serde(default)]
     pub rankings: Vec<Ranking>,
+    #[serde(default)]
+    pub custom_categories: Vec<String>,
 }
 
 /// 应用设置
