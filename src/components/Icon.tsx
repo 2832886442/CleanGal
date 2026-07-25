@@ -1,10 +1,4 @@
-/* ============================================================
-   Icon.jsx - 统一 SVG 图标组件(Lucide 风格)
-   MIT 协议,Lucide 图标库线性图标集
-   ============================================================ */
-
-const ICONS = {
-  // 导航
+const ICONS: Record<string, string> = {
   home: 'M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H10v7H5a1 1 0 0 1-1-1V9.5z',
   'gamepad-2': 'M6 11h4M8 9v4M15 12h.01M18 11h.01M17.32 5H6.68A4.68 4.68 0 0 0 2 9.68v4.64A4.68 4.68 0 0 0 6.68 19h10.64A4.68 4.68 0 0 0 22 14.32V9.68A4.68 4.68 0 0 0 17.32 5z',
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
@@ -29,7 +23,6 @@ const ICONS = {
   trophy: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z',
   'alert-triangle': 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01',
   info: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM12 16v-4M12 8h.01',
-  // 品牌 Logo
   'logo-gamepad': 'M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zM8 10.5c0-.828.448-1.5 1-1.5s1 .672 1 1.5-.448 1.5-1 1.5-1-.672-1-1.5zm6 0c0-.828.448-1.5 1-1.5s1 .672 1 1.5-.448 1.5-1 1.5-1-.672-1-1.5zm-3.5 4c0 .828-.672 1.5-1.5 1.5s-1.5-.672-1.5-1.5.672-1.5 1.5-1.5 1.5.672 1.5 1.5zm4 0c0 .828.672 1.5 1.5 1.5s1.5-.672 1.5-1.5-.672-1.5-1.5-1.5-1.5.672-1.5 1.5z',
   'x-circle': 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM15 9l-6 6M9 9l6 6',
   clock: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM12 6v6l4 2',
@@ -65,15 +58,21 @@ const ICONS = {
   zoom: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
 };
 
-/**
- * 统一图标组件
- * @param {string} name - 图标名(见 ICONS 表)
- * @param {number} size - 图标尺寸,默认 20
- * @param {number} strokeWidth - 描边宽度,默认 1.5
- * @param {string} className - 额外类名
- * @param {string} color - 颜色(默认 currentColor)
- */
-export default function Icon({ name, size = 20, strokeWidth = 1.5, className = '', color = 'currentColor', style }) {
+export default function Icon({
+  name,
+  size = 20,
+  strokeWidth = 1.5,
+  className = '',
+  color = 'currentColor',
+  style,
+}: {
+  name: string;
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+  color?: string;
+  style?: React.CSSProperties;
+}) {
   const path = ICONS[name];
   if (!path) {
     console.warn(`[Icon] 未找到图标:${name}`);

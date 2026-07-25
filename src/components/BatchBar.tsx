@@ -3,7 +3,7 @@ import { useGame } from '../hooks/useGameData';
 import { escapeHtml } from '../utils';
 import Icon from './Icon';
 
-export default function BatchBar({ onApply }) {
+export default function BatchBar({ onApply }: { onApply: (category: string) => void }) {
   const { state, dispatch, getFilteredGames, getCategories } = useGame();
   const filtered = useMemo(() => getFilteredGames(), [getFilteredGames]);
   const categories = useMemo(() => getCategories(), [getCategories]);

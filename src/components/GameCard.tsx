@@ -1,19 +1,27 @@
-import { useGame } from '../hooks/useGameData';
+import { useGame, Game } from '../hooks/useGameData';
 import { escapeHtml } from '../utils';
 import { invoke } from '@tauri-apps/api/core';
 import Icon from './Icon';
 import { useState, useEffect, useRef } from 'react';
 
-const STATUS_CLASS = {
+const STATUS_CLASS: Record<string, string> = {
   '未游玩': 'status-unplayed',
   '游玩中': 'status-playing',
   '已通关': 'status-completed',
   '搁置': 'status-shelved',
 };
 
-function useTagTruncation(tags) {
+interface GetGameCoversResult {
+  [key: string]: string;
+}
+
+interface QuickStatusResult {
+  games: Game[];
+}
+
+function useTagTruncation(tags: string[]) {
   const [visibleCount, setVisibleCount] = useState(tags.length);
-  const tagsRef = useRef(null);
+  const tagsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!tagsRef.current || tags.length === 0) {
@@ -23,10 +31,9 @@ function useTagTruncation(tags) {
 
     const container = tagsRef.current;
     const gap = 4;
-    const maxHeight = 46; // 2 lines max
+    const maxHeight = 46;
 
-    // Helper: create a styled tag span
-    const makeTag = (text) => {
+    const makeTag = (text: string) => {
       const s = document.createElement('span');
       s.textContent = text;
       s.style.display = 'inline-block';
@@ -40,8 +47,7 @@ function useTagTruncation(tags) {
       return s;
     };
 
-    // Helper: measure temp container height
-    const measure = (children) => {
+    const measure = (children: HTMLElement[]) => {
       const tc = document.createElement('div');
       tc.style.visibility = 'hidden';
       tc.style.position = 'absolute';
@@ -59,10 +65,8 @@ function useTagTruncation(tags) {
     };
 
     const checkOverflow = () => {
-      // Step 1: how many full tags fit?
       let fitCount = tags.length;
       for (let i = 0; i < tags.length; i++) {
-        const el = makeTag(tags[i]);
         const testTags = tags.slice(0, i + 1).map(t => makeTag(t));
         if (measure(testTags) > maxHeight) {
           fitCount = i;
@@ -70,10 +74,7 @@ function useTagTruncation(tags) {
         }
       }
 
-      // Step 2: if not all tags fit, make room for +N badge
       if (fitCount < tags.length && fitCount > 0) {
-        const hidden = tags.length - fitCount;
-        // Try removing tags one by one and replacing with +N badge
         for (let attempt = fitCount; attempt >= 1; attempt--) {
           const children = tags.slice(0, attempt).map(t => makeTag(t));
           children.push(makeTag(`+${tags.length - attempt}`));
@@ -82,7 +83,6 @@ function useTagTruncation(tags) {
             break;
           }
         }
-        // if even 1 tag + +N doesn't fit, show just +N
         if (fitCount >= tags.length) {
           const plusOnly = [makeTag(`+${tags.length}`)];
           if (measure(plusOnly) <= maxHeight) {
@@ -104,20 +104,20 @@ function useTagTruncation(tags) {
   return { visibleCount, tagsRef };
 }
 
-export default function GameCard({ game }) {
+export default function GameCard({ game }: { game: Game }) {
   const { state, dispatch } = useGame();
   const isRunning = state.runningIds.includes(game.id);
   const isSelected = state.selectedIds.includes(game.id);
   const isBatch = state.batchMode;
 
-  const displayStatus = isRunning ? '游戏中' : game.status;
-  const statusClass = isRunning ? 'status-running' : (STATUS_CLASS[game.status] || '');
+  const displayStatus = isRunning ? '游戏中' : (game.status || '未游玩');
+  const statusClass = isRunning ? 'status-running' : (STATUS_CLASS[game.status || ''] || '');
   const hasCover = game.cover && game.cover.startsWith('data:');
   const { visibleCount, tagsRef } = useTagTruncation(game.tags);
 
   const handleClick = () => { if (isBatch) dispatch({ type: 'TOGGLE_SELECT', payload: game.id }); };
 
-  const handleLaunch = async (e) => {
+  const handleLaunch = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isBatch || isRunning) return;
     try {
@@ -128,25 +128,25 @@ export default function GameCard({ game }) {
     finally { dispatch({ type: 'SET_LOADING', payload: null }); }
   };
 
-  const handleQuickStatus = async (e, status) => {
+  const handleQuickStatus = async (e: React.MouseEvent, status: string) => {
     e.stopPropagation();
     if (isBatch || isRunning) return;
     try {
-      const data = await invoke('quick_update_status', { gameId: game.id, status });
+      const data = await invoke<QuickStatusResult>('quick_update_status', { gameId: game.id, status });
       const updatedGames = data.games || [];
       dispatch({ type: 'SET_GAMES', payload: updatedGames });
-      const ids = updatedGames.filter(g => g.cover && !g.cover.startsWith('data:')).map(g => g.id);
+      const ids = updatedGames.filter((g: Game) => g.cover && !g.cover.startsWith('data:')).map((g: Game) => g.id);
       if (ids.length > 0) {
         try {
-          const covers = await invoke('get_game_covers', { gameIds: ids });
-          const gamesWithCovers = updatedGames.map(g => { if (covers[g.id]) return { ...g, cover: covers[g.id] }; return g; });
+          const covers = await invoke<GetGameCoversResult>('get_game_covers', { gameIds: ids });
+          const gamesWithCovers = updatedGames.map((g: Game) => { if (covers[g.id]) return { ...g, cover: covers[g.id] }; return g; });
           dispatch({ type: 'SET_GAMES', payload: gamesWithCovers });
         } catch (e) { console.warn('封面加载失败:', e); }
       }
     } catch (err) { console.warn('状态更新失败:', err); }
   };
 
-  const handleDblClick = (e) => {
+  const handleDblClick = (e: React.MouseEvent) => {
     if (isBatch || isRunning) return;
     e.stopPropagation();
     invoke('launch_game', { gameId: game.id, path: game.path }).then(() => {
@@ -209,7 +209,7 @@ export default function GameCard({ game }) {
         <span className="card-category">{escapeHtml(game.category)}</span>
       </div>
       <div className="card-meta">
-        <span className="card-meta-last">{game.last_play ? escapeHtml(game.last_play) : '从未'}</span>
+        <span className="card-meta-last">{game.last_play ? escapeHtml(String(game.last_play)) : '从未'}</span>
         <span className="card-meta-time">{game.play_time > 0 ? game.play_time + 'min' : '0min'}</span>
       </div>
     </div>

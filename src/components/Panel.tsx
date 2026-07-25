@@ -20,17 +20,17 @@ export default function Panel() {
   }, [tags, tagSearch]);
 
   const handleSearch = useMemo(
-    () => debounce((value) => dispatch({ type: 'SET_FILTER', payload: { search: value } }), 300),
+    () => debounce((value: string) => { dispatch({ type: 'SET_FILTER', payload: { search: value } }); }, 300),
     [dispatch]
   );
 
-  const handleCategoryClick = (cat) => {
+  const handleCategoryClick = (cat: string) => {
     dispatch({ type: 'SET_ACTIVE_NAV', payload: 'games' });
     dispatch({ type: 'SET_FILTER', payload: { category: cat, tag: null, favorites: false } });
     dispatch({ type: 'EXIT_BATCH' });
   };
 
-  const handleTagClick = (tag) => {
+  const handleTagClick = (tag: string) => {
     dispatch({ type: 'SET_ACTIVE_NAV', payload: 'games' });
     if (state.filters.tag === tag) {
       dispatch({ type: 'SET_FILTER', payload: { tag: null, category: 'all', favorites: false } });

@@ -3,17 +3,14 @@ import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import useAppVersion from '../hooks/useAppVersion';
 
-/**
- * AboutPage - 关于我们页面
- * 全面介绍项目:技术栈、框架、插件、联系方式
- */
 export default function AboutPage() {
   const [appIcon, setAppIcon] = useState('');
   const appVersion = useAppVersion();
 
   useEffect(() => {
-    invoke('get_app_icon').then(setAppIcon).catch(() => { });
+    invoke<string>('get_app_icon').then(setAppIcon).catch(() => { });
   }, []);
+
   const techStack = [
     {
       group: '前端框架',
@@ -85,7 +82,6 @@ export default function AboutPage() {
       </div>
 
       <div className="about-page-content">
-        {/* 项目简介 */}
         <section className="about-page-section">
           <h2 className="about-page-section-title">
             <Icon name="info" size={16} /> 项目简介
@@ -135,7 +131,6 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* 技术栈 */}
         <section className="about-page-section">
           <h2 className="about-page-section-title">
             <Icon name="palette" size={16} /> 技术栈
@@ -160,7 +155,6 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* 功能列表 */}
         <section className="about-page-section">
           <h2 className="about-page-section-title">
             <Icon name="sparkles" size={16} /> 功能特性
@@ -179,7 +173,6 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* 致谢 */}
         <section className="about-page-section">
           <h2 className="about-page-section-title">
             <Icon name="heart" size={16} /> 致谢

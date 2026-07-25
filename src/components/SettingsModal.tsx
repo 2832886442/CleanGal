@@ -7,7 +7,25 @@ import { formatError } from '../utils';
 import Modal from './Modal';
 import Icon from './Icon';
 
-export default function SettingsModal({ onClose, onRefresh }) {
+interface MigrateStats {
+  file_count: number;
+  cover_count: number;
+  total_mb: string;
+  data_root: string;
+}
+
+interface DataSizeInfo {
+  file_count: number;
+  cover_count: number;
+  total_mb: string;
+  data_root: string;
+}
+
+interface CleanupResult {
+  games: unknown[];
+}
+
+export default function SettingsModal({ onClose, onRefresh }: { onClose: () => void; onRefresh: () => Promise<void> }) {
   const { state, dispatch } = useGame();
   const appVersion = useAppVersion();
 
@@ -23,7 +41,7 @@ export default function SettingsModal({ onClose, onRefresh }) {
   const [showMigrate, setShowMigrate] = useState(false);
   const [pendingPath, setPendingPath] = useState('');
   const [oldPath, setOldPath] = useState('');
-  const [migrateStats, setMigrateStats] = useState(null);
+  const [migrateStats, setMigrateStats] = useState<MigrateStats | null>(null);
 
   useEffect(() => {
     loadDataRootInfo();
@@ -31,7 +49,7 @@ export default function SettingsModal({ onClose, onRefresh }) {
 
   const loadDataRootInfo = async () => {
     try {
-      const info = await invoke('get_data_size_info');
+      const info = await invoke<DataSizeInfo>('get_data_size_info');
       setDataRoot(info.data_root);
       setDataInfo(`文件数: ${info.file_count} | 封面: ${info.cover_count} | 大小: ${parseFloat(info.total_mb).toFixed(1)} MB`);
     } catch (e) {
@@ -75,7 +93,7 @@ export default function SettingsModal({ onClose, onRefresh }) {
   const handleBackup = async () => {
     try {
       dispatch({ type: 'SET_LOADING', payload: '正在备份数据...' });
-      const path = await invoke('backup_data');
+      const path = await invoke<string>('backup_data');
       showToast('success', `备份成功:${path}`);
     } catch (e) { showToast('error', formatError('备份', e)); }
     finally { dispatch({ type: 'SET_LOADING', payload: null }); }
@@ -83,7 +101,7 @@ export default function SettingsModal({ onClose, onRefresh }) {
 
   const handleRestore = async () => {
     try {
-      const filePath = await invoke('open_file_dialog', { title: '选择备份文件', extensions: ['json'] });
+      const filePath = await invoke<string>('open_file_dialog', { title: '选择备份文件', extensions: ['json'] });
       if (!filePath) return;
       dispatch({ type: 'SET_LOADING', payload: '正在恢复数据...' });
       await invoke('restore_data', { filePath });
@@ -97,7 +115,7 @@ export default function SettingsModal({ onClose, onRefresh }) {
     if (!confirm('此操作将删除所有路径无效的游戏条目,确定继续?')) return;
     try {
       dispatch({ type: 'SET_LOADING', payload: '正在清理无效数据...' });
-      const data = await invoke('cleanup_invalid');
+      const data = await invoke<CleanupResult>('cleanup_invalid');
       dispatch({ type: 'SET_GAMES', payload: data.games || [] });
       showToast('success', `清理完成,当前共有 ${data.games.length} 款游戏`);
     } catch (e) { showToast('error', formatError('清理', e)); }
@@ -106,9 +124,9 @@ export default function SettingsModal({ onClose, onRefresh }) {
 
   const handleBrowseDataPath = async () => {
     try {
-      const folder = await invoke('pick_folder', { title: '选择新的数据存储目录' });
+      const folder = await invoke<string>('pick_folder', { title: '选择新的数据存储目录' });
       if (!folder) return;
-      const info = await invoke('get_data_size_info');
+      const info = await invoke<DataSizeInfo>('get_data_size_info');
       setOldPath(info.data_root);
       setPendingPath(folder);
       setMigrateStats(info);

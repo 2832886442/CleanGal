@@ -4,19 +4,20 @@ import { useGame } from '../hooks/useGameData';
 import useAppVersion from '../hooks/useAppVersion';
 import Icon from './Icon';
 
-/**
- * WelcomePage - 欢迎页(打开软件最先进入的界面)
- * 简短介绍项目,提供主要功能入口
- */
+interface HomeStats {
+  total_games?: number;
+  total_favorites?: number;
+}
+
 export default function WelcomePage() {
   const { dispatch, state } = useGame();
   const appVersion = useAppVersion();
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState<HomeStats | null>(null);
   const [appIcon, setAppIcon] = useState('');
 
   useEffect(() => {
-    invoke('get_home_stats').then(setStats).catch(() => { });
-    invoke('get_app_icon').then(setAppIcon).catch(() => { });
+    invoke<HomeStats>('get_home_stats').then(setStats).catch(() => { });
+    invoke<string>('get_app_icon').then(setAppIcon).catch(() => { });
   }, []);
 
   const totalGames = stats?.total_games ?? state.games.length;
@@ -53,7 +54,7 @@ export default function WelcomePage() {
     },
   ];
 
-  const goTo = (nav) => {
+  const goTo = (nav: string) => {
     dispatch({ type: 'SET_ACTIVE_NAV', payload: nav });
     if (nav === 'games') dispatch({ type: 'SET_FILTER', payload: { category: 'all', tag: null, favorites: false } });
   };

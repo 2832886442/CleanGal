@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
 
-export default function FloatToolbar({ onAddGame, onRefresh }) {
+export default function FloatToolbar({ onAddGame, onRefresh }: { onAddGame: () => void; onRefresh?: () => Promise<void> }) {
   const [isLight, setIsLight] = useState(() => document.documentElement.classList.contains('light'));
   const [refreshing, setRefreshing] = useState(false);
   const [visible, setVisible] = useState(false);
   const [themeFixed, setThemeFixed] = useState(false);
-  const toolbarRef = useRef(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -21,8 +21,8 @@ export default function FloatToolbar({ onAddGame, onRefresh }) {
   }, []);
 
   useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (toolbarRef.current && toolbarRef.current.contains(e.target)) {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (toolbarRef.current && toolbarRef.current.contains(e.target as Node)) {
         setVisible(true);
         return;
       }

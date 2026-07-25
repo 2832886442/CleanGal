@@ -1,24 +1,31 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import Icon from './Icon';
 
-let toastRef = null;
+let toastRef: ((type: string, message: string, duration?: number) => void) | null = null;
 
-export function showToast(type, message, duration = 3500) {
+export function showToast(type: string, message: string, duration = 3500) {
   if (toastRef) toastRef(type, message, duration);
 }
 
-const TOAST_ICONS = {
+const TOAST_ICONS: Record<string, string> = {
   success: 'check-circle',
-  error:   'x-circle',
+  error: 'x-circle',
   warning: 'alert-triangle',
-  info:    'info',
+  info: 'info',
 };
 
+interface ToastItem {
+  id: number;
+  type: string;
+  message: string;
+  visible: boolean;
+}
+
 export default function ToastContainer() {
-  const [toasts, setToasts] = useState([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const counterRef = useRef(0);
 
-  const addToast = useCallback((type, message, duration = 3500) => {
+  const addToast = useCallback((type: string, message: string, duration = 3500) => {
     const id = ++counterRef.current;
     setToasts(prev => [...prev, { id, type, message, visible: false }]);
     requestAnimationFrame(() => {

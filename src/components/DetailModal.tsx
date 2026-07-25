@@ -1,34 +1,52 @@
 import { useState, useEffect, useCallback } from 'react';
-import { invoke, convertFileSrc } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import { useGame } from '../hooks/useGameData';
 import { escapeHtml, formatError } from '../utils';
 import { showToast } from './Toast';
 import Modal from './Modal';
 import Icon from './Icon';
 
-export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefresh }) {
+interface ScreenshotItem {
+  filename: string;
+  thumbUrl: string;
+}
+
+interface PreviewScreenshot {
+  filename: string;
+  url?: string;
+  loading: boolean;
+}
+
+interface ListScreenshotsResult {
+  filename: string;
+  thumb_data_uri: string;
+}
+
+declare const __DEV__: boolean;
+
+export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefresh }: { gameId: string; onClose: () => void; onEdit: (id: string) => void; onDelete: (id: string) => void; onRefresh: () => Promise<void> }) {
   const { state, dispatch } = useGame();
   const game = state.games.find(g => g.id === gameId);
-  const [screenshots, setScreenshots] = useState([]);
-  const [previewScreenshot, setPreviewScreenshot] = useState(null);
+  const [screenshots, setScreenshots] = useState<ScreenshotItem[]>([]);
+  const [previewScreenshot, setPreviewScreenshot] = useState<PreviewScreenshot | null>(null);
   const isRunning = state.runningIds.includes(gameId);
 
-  const openPreview = async (filename) => {
+  const openPreview = async (filename: string) => {
     setPreviewScreenshot({ filename, loading: true });
     try {
-      const base64 = await invoke('get_screenshot_base64', { gameId, filename });
+      const base64 = await invoke<string>('get_screenshot_base64', { gameId, filename });
       setPreviewScreenshot({ filename, url: base64, loading: false });
     } catch { setPreviewScreenshot(null); }
   };
 
   const loadScreenshots = useCallback(async () => {
     try {
-      const items = await invoke('list_screenshots_with_thumbs', { gameId });
-      const mapped = items.map(item => ({
+      const items = await invoke<ListScreenshotsResult[]>('list_screenshots_with_thumbs', { gameId });
+      const mapped = items.map((item) => ({
         filename: item.filename,
         thumbUrl: item.thumb_data_uri,
       }));
-      if (import.meta.env.DEV) {
+      if (typeof __DEV__ !== 'undefined' && __DEV__) {
         console.log(
           `[截图诊断-前端] loadScreenshots(Base64) | gameId=${gameId} | 共 ${mapped.length} 张截图`,
         );
@@ -60,7 +78,7 @@ export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefre
     }
   };
 
-  const handleQuickStatus = async (status) => {
+  const handleQuickStatus = async (status: string) => {
     try {
       await invoke('quick_update_status', { gameId: game.id, status });
       await onRefresh();
@@ -72,7 +90,7 @@ export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefre
 
   const handleToggleFav = async () => {
     try {
-      const newState = await invoke('toggle_favorite', { gameId: game.id });
+      const newState = await invoke<boolean>('toggle_favorite', { gameId: game.id });
       const updated = state.games.map(g => g.id === game.id ? { ...g, favorite: newState } : g);
       dispatch({ type: 'SET_GAMES', payload: updated });
     } catch (e) {
@@ -82,7 +100,7 @@ export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefre
 
   const handleAddScreenshot = async () => {
     try {
-      const selected = await invoke('open_file_dialog', {
+      const selected = await invoke<string>('open_file_dialog', {
         title: '选择截图图片',
         extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
       });
@@ -99,7 +117,7 @@ export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefre
     }
   };
 
-  const handleDeleteScreenshot = async (filename) => {
+  const handleDeleteScreenshot = async (filename: string) => {
     if (!confirm('确定删除这张截图?')) return;
     try {
       await invoke('delete_screenshot', { gameId, filename });
@@ -142,7 +160,7 @@ export default function DetailModal({ gameId, onClose, onEdit, onDelete, onRefre
               <div className="detail-tags">
                 {game.tags.map(t => <span key={t} className="detail-tag">{escapeHtml(t)}</span>)}
               </div>
-              <p className="detail-status">状态:<span>{isRunning ? '游戏中' : escapeHtml(game.status)}</span></p>
+              <p className="detail-status">状态:<span>{isRunning ? '游戏中' : escapeHtml(game.status || '未游玩')}</span></p>
               <p className="detail-playtime">游玩时长:{game.play_time} 分钟</p>
               <p className="detail-lastplay">上次游玩:{game.last_play || '从未'}</p>
               <div className="detail-actions">

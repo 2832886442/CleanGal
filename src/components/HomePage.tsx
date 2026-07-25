@@ -4,21 +4,28 @@ import { useGame } from '../hooks/useGameData';
 import { escapeHtml } from '../utils';
 import Icon from './Icon';
 
-function formatPlayTime(minutes) {
+interface HomeStats {
+  total_games?: number;
+  total_favorites?: number;
+  total_play_time?: number;
+  category_distribution?: { name: string; count: number }[];
+  top5_playtime?: { name: string; category?: string; play_time: number }[];
+}
+
+function formatPlayTime(minutes: number | undefined): string {
   if (!minutes || minutes <= 0) return '0m';
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function formatLastPlay(value) {
+function formatLastPlay(value: string | number | undefined | null): string {
   if (!value) return '从未';
-  // 兼容已有的字符串/数字时间戳
   if (typeof value === 'number') {
     const d = new Date(value);
     if (isNaN(d.getTime())) return String(value);
     const now = new Date();
-    const diffMs = now - d;
+    const diffMs: number = now.getTime() - d.getTime();
     const day = 24 * 60 * 60 * 1000;
     if (diffMs < day) return '今天';
     if (diffMs < 2 * day) return '昨天';
@@ -28,13 +35,13 @@ function formatLastPlay(value) {
   return String(value);
 }
 
-export default function HomePage({ onShowDetail }) {
+export default function HomePage({ onShowDetail }: { onShowDetail?: (gameId: string) => void }) {
   const { state } = useGame();
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState<HomeStats | null>(null);
 
   const loadStats = useCallback(async () => {
     try {
-      const data = await invoke('get_home_stats');
+      const data = await invoke<HomeStats>('get_home_stats');
       setStats(data);
     } catch (e) {
       console.warn('加载统计数据失败:', e);
@@ -43,14 +50,12 @@ export default function HomePage({ onShowDetail }) {
 
   useEffect(() => { loadStats(); }, [loadStats]);
 
-  // 客户端计算最近游玩(基于 state.games 的 last_play 字段)
   const recentPlays = useMemo(() => {
     return state.games
       .filter(g => g.last_play)
       .sort((a, b) => {
-        // 统一按数值比较(若 last_play 是日期字符串则转时间戳)
-        const ta = typeof a.last_play === 'number' ? a.last_play : new Date(a.last_play).getTime() || 0;
-        const tb = typeof b.last_play === 'number' ? b.last_play : new Date(b.last_play).getTime() || 0;
+        const ta = typeof a.last_play === 'number' ? a.last_play : (new Date(a.last_play as string).getTime() || 0);
+        const tb = typeof b.last_play === 'number' ? b.last_play : (new Date(b.last_play as string).getTime() || 0);
         return tb - ta;
       })
       .slice(0, 6);

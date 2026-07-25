@@ -4,7 +4,7 @@ import GameCard from './GameCard';
 import Pagination from './Pagination';
 import Icon from './Icon';
 
-export default function GameGrid({ onShowDetail }) {
+export default function GameGrid({ onShowDetail }: { onShowDetail: (gameId: string) => void }) {
   const { state, getFilteredGames } = useGame();
   const filtered = useMemo(() => getFilteredGames(), [getFilteredGames]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));

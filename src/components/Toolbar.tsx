@@ -1,21 +1,16 @@
 import { useGame } from '../hooks/useGameData';
 import Icon from './Icon';
 
-/**
- * 顶部固定工具栏(主操作区)
- * 显示当前视图标题、游戏计数、排序下拉、视图切换、批量按钮。
- * 仅在「游戏列表/收藏夹」视图渲染(主页不显示)。
- */
 const SORT_OPTIONS = [
-  { value: 'name-asc',  label: '名称 A → Z' },
+  { value: 'name-asc', label: '名称 A → Z' },
   { value: 'name-desc', label: '名称 Z → A' },
   { value: 'play-desc', label: '游玩时长 ↓' },
-  { value: 'play-asc',  label: '游玩时长 ↑' },
+  { value: 'play-asc', label: '游玩时长 ↑' },
   { value: 'last-desc', label: '最近游玩 ↓' },
-  { value: 'added-desc',label: '添加时间 ↓' },
+  { value: 'added-desc', label: '添加时间 ↓' },
 ];
 
-function getViewTitle(activeNav, filters) {
+function getViewTitle(activeNav: string, filters: { favorites: boolean; tag: string | null; category: string }) {
   if (activeNav === 'favorites') return '收藏夹';
   if (filters.favorites) return '收藏夹';
   if (filters.tag) return `标签:${filters.tag}`;
@@ -31,7 +26,8 @@ export default function Toolbar() {
     let n = state.games.length;
     if (state.filters.favorites) n = state.games.filter(g => g.favorite).length;
     if (state.filters.category !== 'all') n = state.games.filter(g => g.category === state.filters.category).length;
-    if (state.filters.tag) n = state.games.filter(g => g.tags.includes(state.filters.tag)).length;
+    const tagFilter = state.filters.tag;
+    if (tagFilter) n = state.games.filter(g => g.tags.includes(tagFilter)).length;
     if (state.filters.search.trim()) {
       const kw = state.filters.search.trim().toLowerCase();
       n = state.games.filter(g => g.name.toLowerCase().includes(kw) || (g.alias && g.alias.toLowerCase().includes(kw))).length;

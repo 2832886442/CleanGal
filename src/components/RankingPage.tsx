@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createApp } from 'vue';
-import { useGame } from '../hooks/useGameData';
+import { useGame, Game } from '../hooks/useGameData';
 import { showToast } from './Toast';
-import { bridgeState, onBridgeChange } from '../ranking-vue/bridge';
-import RankingApp from '../ranking-vue/RankingApp.vue';
+import { onBridgeChange } from '@/ranking-vue/bridge';
+import RankingApp from '@/ranking-vue/RankingApp.vue';
 
-/**
- * RankingPage — React×Vue3 混合容器
- * 排名管理 UI 完全由 Vue3 渲染，React 仅负责挂载和数据桥接。
- */
+declare global {
+  interface Window {
+    __kurisuToast?: typeof showToast;
+    __kurisuGalGames?: Game[];
+  }
+}
+
 export default function RankingPage() {
   const { state } = useGame();
-  const containerRef = useRef(null);
-  const vueApp = useRef(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const vueApp = useRef<ReturnType<typeof createApp> | null>(null);
   const [, tick] = useState(0);
 
-  // 暴露全局桥接
   useEffect(() => {
     window.__kurisuToast = showToast;
     window.__kurisuGalGames = state.games;
@@ -25,20 +27,18 @@ export default function RankingPage() {
     };
   }, []);
 
-  // 同步游戏数据到 Vue
   useEffect(() => {
     window.__kurisuGalGames = state.games;
   }, [state.games]);
 
-  // 监听 Vue 数据变更，刷新 UI
   const handleBridgeChange = useCallback(() => {
     tick(n => n + 1);
   }, []);
+
   useEffect(() => {
     onBridgeChange(handleBridgeChange);
   }, [handleBridgeChange]);
 
-  // 挂载 Vue 应用
   useEffect(() => {
     if (!containerRef.current) return;
     const app = createApp(RankingApp);

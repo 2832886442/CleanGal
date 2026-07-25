@@ -1,7 +1,7 @@
 import { useGame } from '../hooks/useGameData';
 import Icon from './Icon';
 
-export default function Pagination({ totalItems }) {
+export default function Pagination({ totalItems }: { totalItems: number }) {
   const { state, dispatch } = useGame();
   const totalPages = Math.max(1, Math.ceil(totalItems / state.pageSize));
   const page = state.currentPage;

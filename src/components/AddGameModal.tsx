@@ -1,12 +1,33 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { useGame } from '../hooks/useGameData';
+import { useGame, Game } from '../hooks/useGameData';
 import { escapeHtml, formatError } from '../utils';
 import { showToast } from './Toast';
 import Modal from './Modal';
 import Icon from './Icon';
 
-export default function AddGameModal({ editGameId, onClose, onSaved }) {
+interface BangumiResult {
+  id: number;
+  name: string;
+  name_cn?: string;
+  image?: string;
+  image_large?: string;
+  summary?: string;
+  date?: string;
+  score?: number;
+  rank?: number;
+}
+
+interface FetchBangumiGameResult {
+  name?: string;
+  name_cn?: string;
+  summary?: string;
+  cover?: string;
+  tags?: string[];
+  date?: string;
+}
+
+export default function AddGameModal({ editGameId, onClose, onSaved }: { editGameId?: string; onClose: () => void; onSaved: () => Promise<void> }) {
   const { state, dispatch, getCategories } = useGame();
   const isEdit = !!editGameId;
   const editGame = isEdit ? state.games.find(g => g.id === editGameId) : null;
@@ -22,22 +43,17 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
   const [cover, setCover] = useState('');
   const [desc, setDesc] = useState('');
 
-  // Dirty tracking for confirm-before-close
   const [dirty, setDirty] = useState(false);
 
-  // Bangumi search state
   const [bgmKeyword, setBgmKeyword] = useState('');
-  const [bgmResults, setBgmResults] = useState([]);
+  const [bgmResults, setBgmResults] = useState<BangumiResult[]>([]);
   const [bgmLoading, setBgmLoading] = useState(false);
   const [bgmCoverData, setBgmCoverData] = useState('');
 
-  // 用 ref 追踪取消状态,避免闭包陈旧值问题
   const abortRef = useRef(false);
-  // 保存搜索时的关键词,供 fetch 回退使用
   const searchKwRef = useRef('');
-  // 追踪正在选择的 subjectId,防止重复点击
-  const [selectingId, setSelectingId] = useState(null);
-  const selectingRef = useRef(null);
+  const [selectingId, setSelectingId] = useState<number | null>(null);
+  const selectingRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isEdit && editGame) {
@@ -52,7 +68,6 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
     }
   }, [isEdit, editGame]);
 
-  // 监听全局取消事件
   useEffect(() => {
     const onCancel = () => { abortRef.current = true; };
     window.addEventListener('loading-cancel', onCancel);
@@ -61,14 +76,14 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
 
   const handleBrowse = async () => {
     try {
-      const selected = await invoke('open_file_dialog', { title: '选择游戏启动程序', extensions: ['exe'] });
+      const selected = await invoke<string>('open_file_dialog', { title: '选择游戏启动程序', extensions: ['exe'] });
       if (selected) { setPath(selected); setDirty(true); }
     } catch (e) { showToast('error', '选择文件失败:' + e); }
   };
 
   const handleCoverBrowse = async () => {
     try {
-      const selected = await invoke('open_file_dialog', { title: '选择封面图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp'] });
+      const selected = await invoke<string>('open_file_dialog', { title: '选择封面图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp'] });
       if (selected) { setCover(selected); setDirty(true); }
     } catch (e) { showToast('error', '选择图片失败:' + e); }
   };
@@ -78,9 +93,9 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
     if (!kw) { showToast('warning', '请输入游戏名称'); return; }
     setBgmLoading(true);
     setBgmResults([]);
-    searchKwRef.current = kw;  // 保存搜索关键词
+    searchKwRef.current = kw;
     try {
-      const list = await invoke('search_bangumi', { keyword: kw });
+      const list = await invoke<BangumiResult[]>('search_bangumi', { keyword: kw });
       setBgmResults(list || []);
     } catch (e) {
       showToast('error', formatError('Bangumi 搜索', e));
@@ -89,50 +104,45 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
     }
   };
 
-  const handleBangumiSelect = async (subjectId) => {
-    // 防止重复点击: 如果已有请求在进行中则忽略
+  const handleBangumiSelect = async (subjectId: number) => {
     if (selectingRef.current) return;
     selectingRef.current = subjectId;
     setSelectingId(subjectId);
     abortRef.current = false;
     dispatch({ type: 'SET_LOADING', payload: `获取 Bangumi 数据 (${subjectId})...` });
-    // 使用 ref 中的搜索关键词,避免闭包中 bgmKeyword 已被清空
     const kw = searchKwRef.current || null;
 
-    // 保存当前搜索结果的快照,用于回退
     const cachedResults = bgmResults;
 
     try {
-      // === 第1层: fetch_bangumi_game (含15秒超时) ===
       const FETCH_TIMEOUT_MS = 15_000;
-      let data = null;
+      let data: FetchBangumiGameResult | null = null;
       try {
-        data = await Promise.race([
-          invoke('fetch_bangumi_game', { subjectId, keyword: kw }),
-          new Promise((_, reject) =>
+        const result = await Promise.race([
+          invoke<FetchBangumiGameResult>('fetch_bangumi_game', { subjectId, keyword: kw }),
+          new Promise<never>((_, reject) =>
             setTimeout(() => reject(new Error('获取超时(15s)：请检查网络后重试')), FETCH_TIMEOUT_MS)
           ),
         ]);
+        data = result;
       } catch (fetchErr) {
-        // fetch 失败或超时,进入回退逻辑
         console.warn('[AddGameModal] fetch_bangumi_game failed, trying fallback:', fetchErr);
 
         if (abortRef.current) { showToast('info', '已取消数据填充'); return; }
 
-        // === 第2层: 使用搜索缓存 + 独立封面下载 ===
         const cached = cachedResults.find(item => item.id === subjectId);
         if (cached && (cached.summary || cached.image_large || cached.image)) {
           dispatch({ type: 'SET_LOADING', payload: '使用搜索结果获取数据...' });
 
-          // 独立下载封面 (10秒超时)
           let coverBase64 = '';
           const coverUrl = cached.image_large || cached.image;
           if (coverUrl) {
             try {
-              coverBase64 = await Promise.race([
-                invoke('download_bangumi_cover', { imageUrl: coverUrl }),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('封面下载超时')), 10_000)),
+              const result = await Promise.race([
+                invoke<string>('download_bangumi_cover', { imageUrl: coverUrl }),
+                new Promise<never>((_, reject) => setTimeout(() => reject(new Error('封面下载超时')), 10_000)),
               ]);
+              coverBase64 = result;
             } catch (coverErr) {
               console.warn('[AddGameModal] fallback cover download failed:', coverErr);
             }
@@ -150,14 +160,12 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
           };
           console.log('[AddGameModal] using fallback data from search cache');
         } else {
-          // 搜索缓存也没有匹配项,报错
           throw fetchErr;
         }
       }
 
       if (abortRef.current) { showToast('info', '已取消数据填充'); return; }
 
-      // === 第3层: 应用数据到表单 ===
       if (data && (data.name || data.name_cn || data.summary)) {
         if (data.name_cn) setName(data.name_cn);
         else if (data.name) setName(data.name);
@@ -173,8 +181,7 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
         searchKwRef.current = '';
         setDirty(true);
 
-        // 根据数据完整度给出不同提示
-        const filled = [];
+        const filled: string[] = [];
         if (data.name_cn || data.name) filled.push('名称');
         if (data.summary) filled.push('简介');
         if (data.tags && data.tags.length) filled.push(`标签(${data.tags.length}个)`);
@@ -195,7 +202,7 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) { showToast('warning', '请输入游戏名称'); return; }
@@ -208,7 +215,7 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
     } else if (cover && (!isEdit || cover !== editGame?.cover)) {
       try {
         dispatch({ type: 'SET_LOADING', payload: '处理封面图片...' });
-        coverData = await invoke('copy_cover', { sourcePath: cover, gameId: isEdit ? editGameId : Date.now().toString() });
+        coverData = await invoke<string>('copy_cover', { sourcePath: cover, gameId: isEdit ? editGameId : Date.now().toString() });
       } catch (e) {
         showToast('error', formatError('封面', e));
         dispatch({ type: 'SET_LOADING', payload: null });
@@ -218,7 +225,7 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
       coverData = isEdit ? (editGame?.cover || '') : '';
     }
 
-    const gameObj = {
+    const gameObj: Omit<Game, 'id'> & { id: string } = {
       id: isEdit ? editGameId : Date.now().toString(),
       name: trimmedName,
       alias: alias.trim(),
@@ -229,8 +236,12 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
       status,
       description: desc.trim(),
       play_time: isEdit ? (editGame?.play_time || 0) : 0,
-      last_play: isEdit ? (editGame?.last_play || null) : null,
+      last_played: isEdit ? (editGame?.last_played || 0) : 0,
+      last_play: isEdit ? editGame?.last_play : null,
+      added_at: isEdit ? (editGame?.added_at || Number(editGameId) || 0) : Date.now(),
       favorite: isEdit ? (editGame?.favorite || false) : false,
+      screenshots: isEdit ? (editGame?.screenshots || []) : [],
+      executable: isEdit ? (editGame?.executable || '') : '',
     };
 
     try {
@@ -281,10 +292,10 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
                       {item.date && (
                         <span><Icon name="clock" size={12} /> {escapeHtml(item.date)}</span>
                       )}
-                      {item.score > 0 && (
+                      {item.score !== undefined && item.score > 0 && (
                         <span><Icon name="star" size={12} color="#fbbf24" /> {item.score.toFixed(1)}</span>
                       )}
-                      {item.rank > 0 && (
+                      {item.rank !== undefined && item.rank > 0 && (
                         <span><Icon name="trophy" size={12} /> #{item.rank}</span>
                       )}
                     </div>
@@ -364,7 +375,7 @@ export default function AddGameModal({ editGameId, onClose, onSaved }) {
         </div>
         <div className="form-group">
           <label>简介</label>
-          <textarea className="form-textarea" value={desc} onChange={(e) => { setDesc(e.target.value); setDirty(true); }} rows="3" placeholder="输入游戏简介..."></textarea>
+          <textarea className="form-textarea" value={desc} onChange={(e) => { setDesc(e.target.value); setDirty(true); }} rows={3} placeholder="输入游戏简介..."></textarea>
         </div>
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>取消</button>

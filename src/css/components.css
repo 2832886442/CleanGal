@@ -1125,6 +1125,69 @@
   flex: 1;
 }
 
+.cat-manager-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.cat-manager-add .form-input {
+  flex: 1;
+}
+
+.cat-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.cat-manager-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.cat-manager-item:hover .cat-manager-actions {
+  opacity: 1;
+}
+
+.cat-manager-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.cat-manager-action-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.cat-manager-action-btn:active {
+  transform: scale(0.95);
+}
+
+.cat-manager-rename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.cat-manager-rename .form-input {
+  flex: 1;
+}
+
 /* ==================== 排名页面 ==================== */
 .ranking-vue-root {
   flex: 1;
