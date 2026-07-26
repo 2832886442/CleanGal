@@ -4,7 +4,7 @@
     <div class="ranking-header">
       <div class="ranking-title-row">
         <h2 class="ranking-title">排名管理</h2>
-        <button class="btn btn-primary btn-sm" @click="showCreateModal = true">
+        <button class="btn btn-primary btn-sm" @click="openCreateModal">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 5v14M5 12h14" />
           </svg>
@@ -189,14 +189,8 @@
           </div>
           <div v-if="showBgmSearch" class="bgm-add-section">
             <div class="bgm-add-search-bar">
-              <input
-                v-model="bgmKeyword"
-                type="text"
-                class="form-input"
-                placeholder="在 Bangumi 搜索游戏..."
-                @keydown.enter="handleBgmSearch"
-                ref="bgmInputRef"
-              />
+              <input v-model="bgmKeyword" type="text" class="form-input" placeholder="在 Bangumi 搜索游戏..."
+                @keydown.enter="handleBgmSearch" ref="bgmInputRef" />
               <button class="btn btn-primary btn-sm" @click="handleBgmSearch" :disabled="bgmLoading">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35" />
@@ -206,18 +200,15 @@
               <button class="btn btn-secondary btn-sm" @click="cancelBgmSearch">取消</button>
             </div>
             <div v-if="bgmLoading" class="bgm-add-loading">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spin">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                class="spin">
                 <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
               </svg>
               正在搜索...
             </div>
             <div v-if="bgmResults.length > 0" class="bgm-add-results">
-              <div
-                v-for="item in bgmResults"
-                :key="item.id"
-                class="bgm-add-result-item"
-                :class="{ 'bgm-add-selecting': bgmSelectingId === item.id }"
-              >
+              <div v-for="item in bgmResults" :key="item.id" class="bgm-add-result-item"
+                :class="{ 'bgm-add-selecting': bgmSelectingId === item.id }">
                 <img v-if="item.image" class="bgm-add-result-cover" :src="item.image" alt="" loading="lazy" />
                 <div class="bgm-add-result-info">
                   <div class="bgm-add-result-title">{{ item.name_cn || item.name }}</div>
@@ -228,11 +219,8 @@
                     <span v-if="item.rank > 0">#{{ item.rank }}</span>
                   </div>
                 </div>
-                <button
-                  class="btn btn-primary btn-sm"
-                  @click="handleBgmSelect(item)"
-                  :disabled="bgmSelectingId !== null"
-                >
+                <button class="btn btn-primary btn-sm" @click="handleBgmSelect(item)"
+                  :disabled="bgmSelectingId !== null">
                   {{ bgmSelectingId === item.id ? '添加中...' : '添加' }}
                 </button>
               </div>
@@ -256,14 +244,16 @@
           </div>
           <div v-if="filteredGames.length === 0" class="ranking-game-pool-empty">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M6 11h4M8 9v4M15 12h.01M18 11h.01M17.32 5H6.68A4.68 4.68 0 0 0 2 9.68v4.64A4.68 4.68 0 0 0 6.68 19h10.64A4.68 4.68 0 0 0 22 14.32V9.68A4.68 4.68 0 0 0 17.32 5z" />
+              <path
+                d="M6 11h4M8 9v4M15 12h.01M18 11h.01M17.32 5H6.68A4.68 4.68 0 0 0 2 9.68v4.64A4.68 4.68 0 0 0 6.68 19h10.64A4.68 4.68 0 0 0 22 14.32V9.68A4.68 4.68 0 0 0 17.32 5z" />
             </svg>
             <span>游戏库中暂无未排名的游戏</span>
           </div>
           <div class="ranking-game-pool-list">
             <div v-for="game in filteredGames" :key="game.id" class="ranking-pool-card"
               @mousedown="onPoolMouseDown($event, game)" @click="previewGame = game" :title="game.name">
-              <button v-if="game._isVirtual" class="ranking-pool-delete-btn" @click.stop="deleteRankVirtualGame(game)" title="删除虚拟游戏">
+              <button v-if="game._isVirtual" class="ranking-pool-delete-btn" @click.stop="deleteRankVirtualGame(game)"
+                title="删除虚拟游戏">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M18 6L6 18M6 6l12 12" />
                 </svg>
@@ -285,8 +275,9 @@
     </div>
 
     <!-- Create Modal -->
-    <div v-if="showCreateModal" class="modal-overlay" @click.self="showCreateModal = false">
-      <div class="modal-content modal-sm">
+    <div v-if="showCreateModal" class="modal-overlay" @mousedown="createModalMouseDownInside = false"
+      @mouseup.self="handleCreateModalOverlayClick">
+      <div class="modal-content modal-sm" @mousedown.stop="createModalMouseDownInside = true">
         <div class="modal-header">
           <h3>新建排名</h3>
         </div>
@@ -305,9 +296,35 @@
       </div>
     </div>
 
+    <!-- Rename Modal -->
+    <div v-if="showRenameModal" class="modal-overlay" @mousedown="renameModalMouseDownInside = false"
+      @mouseup.self="handleRenameModalOverlayClick">
+      <div class="modal-content modal-sm" @mousedown.stop="renameModalMouseDownInside = true">
+        <div class="modal-header">
+          <h3>重命名排名</h3>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>当前名称</label>
+            <div class="form-input form-input-readonly">{{ renamingRanking?.name }}</div>
+          </div>
+          <div class="form-group">
+            <label>新名称</label>
+            <input v-model="renameNewName" type="text" class="form-input" placeholder="输入新的排名名称"
+              @keydown.enter="doRename" ref="renameInputRef" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-secondary" @click="cancelRename">取消</button>
+          <button class="btn btn-primary" @click="doRename">确定</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Preview -->
-    <div v-if="previewGame" class="modal-overlay" @click.self="previewGame = null">
-      <div class="modal-content modal-lg">
+    <div v-if="previewGame" class="modal-overlay" @mousedown="previewModalMouseDownInside = false"
+      @mouseup.self="handlePreviewModalOverlayClick">
+      <div class="modal-content modal-lg" @mousedown.stop="previewModalMouseDownInside = true">
         <div class="ranking-preview">
           <div class="ranking-preview-cover">
             <img v-if="previewGame.cover && previewGame.cover.startsWith('data:')" :src="previewGame.cover"
@@ -362,11 +379,16 @@
 
   <!-- Context Menu -->
   <Teleport to="body">
-    <div v-if="showContextMenu" class="context-menu" :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }" @click.stop>
-      <button v-for="(item, idx) in contextMenu.items" :key="idx" class="context-menu-item" :class="{ 'context-menu-item-danger': item.danger }" @click="item.onClick(); showContextMenu = false;">
-        <svg v-if="item.icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div v-if="showContextMenu" class="context-menu" :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
+      @click.stop>
+      <button v-for="(item, idx) in contextMenu.items" :key="idx" class="context-menu-item"
+        :class="{ 'context-menu-item-danger': item.danger }" @click="item.onClick(); showContextMenu = false;">
+        <svg v-if="item.icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2">
           <path v-if="item.icon === 'plus'" d="M12 5v14M5 12h14" />
-          <path v-if="item.icon === 'trash-2'" d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          <path v-if="item.icon === 'trash-2'"
+            d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          <path v-if="item.icon === 'edit'" d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
         </svg>
         <span>{{ item.label }}</span>
       </button>
@@ -442,8 +464,19 @@ const rowMenuLevel = ref(null);
 const rankingMainRef = ref(null);
 const dragFloatRef = ref(null);
 const bgmInputRef = ref(null);
+const renameInputRef = ref(null);
 const contextMenu = ref({ x: 0, y: 0, items: [] });
 const showContextMenu = ref(false);
+
+// 重命名相关状态
+const showRenameModal = ref(false);
+const renamingRanking = ref(null);
+const renameNewName = ref('');
+
+// 模态框防误触状态
+const createModalMouseDownInside = ref(false);
+const renameModalMouseDownInside = ref(false);
+const previewModalMouseDownInside = ref(false);
 
 /* ---------- Bangumi 搜索添加 ---------- */
 const showBgmSearch = ref(false);
@@ -663,6 +696,79 @@ async function deleteRanking(id, name) {
   } catch (e) { toast('error', e.toString()); }
 }
 
+// 新建排名（重置防误触状态）
+function openCreateModal() {
+  createModalMouseDownInside.value = false;
+  showCreateModal.value = true;
+}
+
+// 重命名排名
+function startRename(r) {
+  renameModalMouseDownInside.value = false;
+  renamingRanking.value = r;
+  renameNewName.value = r.name;
+  showRenameModal.value = true;
+  nextTick(() => { renameInputRef.value?.focus(); });
+}
+
+function cancelRename() {
+  showRenameModal.value = false;
+  renamingRanking.value = null;
+  renameNewName.value = '';
+}
+
+// 模态框防误触处理
+function handleCreateModalOverlayClick() {
+  if (!createModalMouseDownInside.value) {
+    showCreateModal.value = false;
+  }
+}
+
+function handleRenameModalOverlayClick() {
+  if (!renameModalMouseDownInside.value) {
+    cancelRename();
+  }
+}
+
+function handlePreviewModalOverlayClick() {
+  if (!previewModalMouseDownInside.value) {
+    previewGame.value = null;
+  }
+}
+
+async function doRename() {
+  const newName = renameNewName.value.trim();
+  if (!newName) { toast('warning', '请输入新名称'); return; }
+  if (newName === renamingRanking.value.name) { cancelRename(); return; }
+
+  try {
+    const updated = await invoke('update_ranking', {
+      ranking: {
+        id: renamingRanking.value.id,
+        name: newName,
+        levels: renamingRanking.value.levels,
+        created_at: renamingRanking.value.created_at,
+        updated_at: renamingRanking.value.updated_at,
+        virtual_games: renamingRanking.value.virtual_games,
+      }
+    });
+
+    // 更新本地状态
+    const idx = rankings.value.findIndex(r => r.id === updated.id);
+    if (idx >= 0) {
+      rankings.value[idx] = updated;
+      bridgeState.rankings = [...rankings.value];
+    }
+    if (selected.value?.id === updated.id) {
+      selected.value = updated;
+      bridgeState.selectedRanking = updated;
+    }
+
+    toast('success', `排名已重命名为「${newName}」`);
+    cancelRename();
+  } catch (e) { toast('error', e.toString()); }
+}
+
 function handleSidebarContextMenu(e) {
   contextMenu.value = {
     x: e.clientX,
@@ -670,7 +776,7 @@ function handleSidebarContextMenu(e) {
     items: [{
       label: '创建排名',
       icon: 'plus',
-      onClick: () => { showCreateModal.value = true; showContextMenu.value = false; }
+      onClick: () => { openCreateModal(); showContextMenu.value = false; }
     }]
   };
   showContextMenu.value = true;
@@ -682,6 +788,10 @@ function handleRankingContextMenu(e, r) {
     x: e.clientX,
     y: e.clientY,
     items: [{
+      label: '重命名',
+      icon: 'edit',
+      onClick: () => { startRename(r); showContextMenu.value = false; }
+    }, {
       label: '删除排名',
       icon: 'trash-2',
       danger: true,
