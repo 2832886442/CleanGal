@@ -199,6 +199,7 @@ pub fn run() {
             commands::get_screenshot_thumb_path,
             commands::delete_screenshot,
             commands::capture_screenshot,
+            commands::scan_game_folder,
             commands::toggle_favorite,
             commands::get_home_stats,
             commands::get_logo,

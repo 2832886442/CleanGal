@@ -3,6 +3,7 @@ import { escapeHtml } from '../utils';
 import { invoke } from '@tauri-apps/api/core';
 import Icon from './Icon';
 import { useState, useEffect, useRef } from 'react';
+import { showToast } from './Toast';
 
 const STATUS_CLASS: Record<string, string> = {
   '未游玩': 'status-unplayed',
@@ -143,7 +144,11 @@ export default function GameCard({ game, onContextMenu }: { game: Game; onContex
           dispatch({ type: 'SET_GAMES', payload: gamesWithCovers });
         } catch (e) { console.warn('封面加载失败:', e); }
       }
-    } catch (err) { console.warn('状态更新失败:', err); }
+      showToast('success', `「${game.name}」状态已更新为 ${status}`);
+    } catch (err) {
+      console.warn('状态更新失败:', err);
+      showToast('error', '状态更新失败');
+    }
   };
 
   const handleDblClick = (e: React.MouseEvent) => {

@@ -14,6 +14,7 @@ import SettingsPage from './components/SettingsPage';
 import AboutPage from './components/AboutPage';
 import DetailModal from './components/DetailModal';
 import AddGameModal from './components/AddGameModal';
+import ImportGameModal from './components/ImportGameModal';
 import CategoryManager from './components/CategoryManager';
 import FloatToolbar from './components/FloatToolbar';
 import BatchBar from './components/BatchBar';
@@ -56,6 +57,7 @@ function AppInner() {
   const [showCats, setShowCats] = useState(false);
   const [showDetail, setShowDetail] = useState<string | null>(null);
   const [editGameId, setEditGameId] = useState<string | undefined>(undefined);
+  const [showImport, setShowImport] = useState(false);
 
   const loadGames = useCallback(async () => {
     try {
@@ -112,6 +114,12 @@ function AppInner() {
   useEffect(() => { loadGames(); }, []);
 
   useEffect(() => {
+    const handleOpenImport = () => setShowImport(true);
+    window.addEventListener('open-import-modal', handleOpenImport);
+    return () => window.removeEventListener('open-import-modal', handleOpenImport);
+  }, []);
+
+  useEffect(() => {
     const unlisten = listen<GameExitedPayload>('game-exited', (event) => {
       const { game_id, play_time_added, updated } = event.payload;
       dispatch({ type: 'REMOVE_RUNNING', payload: game_id });
@@ -139,7 +147,8 @@ function AppInner() {
 
   const handleAddGame = () => { setEditGameId(undefined); setShowAdd(true); };
   const handleEditGame = (id: string) => { setEditGameId(id); setShowAdd(true); };
-  const handleGameSaved = async () => { setShowAdd(false); setEditGameId(undefined); await loadGames(); await loadCovers(); };
+  const handleGameSaved = async () => { setShowAdd(false); setEditGameId(undefined); await loadGames(); };
+  const handleImportGameSaved = async () => { setShowImport(false); await loadGames(); };
 
   const handleDeleteGame = async (id: string) => {
     try {
@@ -225,6 +234,7 @@ function AppInner() {
 
       {showDetail && <DetailModal gameId={showDetail} onClose={() => setShowDetail(null)} onEdit={handleEditGame} onDelete={handleDeleteGame} onRefresh={loadGames} />}
       {showAdd && <AddGameModal editGameId={editGameId} onClose={() => { setShowAdd(false); setEditGameId(undefined); }} onSaved={handleGameSaved} />}
+      {showImport && <ImportGameModal onClose={() => setShowImport(false)} onSaved={handleImportGameSaved} />}
       {showCats && <CategoryManager onClose={() => setShowCats(false)} />}
 
       <ToastContainer />

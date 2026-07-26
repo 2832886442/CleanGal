@@ -4,6 +4,7 @@ use crate::models::{AppData, Game, Settings};
 use crate::utils;
 use chrono::Local;
 use log::{debug, info, warn};
+use regex::Regex;
 use rfd::FileDialog;
 use rodio;
 
@@ -13,6 +14,12 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use tauri::Manager;
 use tauri::{AppHandle, Emitter};
+
+static EXE_REGEX: OnceLock<Regex> = OnceLock::new();
+
+fn get_exe_regex() -> &'static Regex {
+    EXE_REGEX.get_or_init(|| Regex::new(r"(?i)\.exe$").unwrap())
+}
 
 // ======================== 游戏数据缓存 ========================
 
@@ -2227,6 +2234,84 @@ pub async fn capture_screenshot(
     .await
     .unwrap_or_else(|e| {
         crate::logger::log_screenshot_capture(&game_id_clone, "", false, Some(&e.to_string()));
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+#[derive(serde::Serialize)]
+pub struct GameFolderScanResult {
+    folder_name: String,
+    folder_path: String,
+    exe_files: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn scan_game_folder(folder: String) -> Result<Vec<GameFolderScanResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<GameFolderScanResult>, AppError> {
+        let folder_path = Path::new(&folder);
+        if !folder_path.is_dir() {
+            return Err(AppError::new(
+                ErrorCode::FolderNotFound,
+                "指定的文件夹不存在",
+            ));
+        }
+
+        let exe_regex = get_exe_regex();
+        let mut results = Vec::new();
+
+        for entry in fs::read_dir(folder_path)
+            .map_err(|e| AppError::wrap(ErrorCode::ScanFailed, "读取目录失败", e))?
+        {
+            let entry =
+                entry.map_err(|e| AppError::wrap(ErrorCode::ScanFailed, "读取目录项失败", e))?;
+            let path = entry.path();
+
+            if !path.is_dir() {
+                continue;
+            }
+
+            let folder_name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+
+            let mut exe_files = Vec::new();
+            for file_entry in fs::read_dir(&path)
+                .map_err(|e| AppError::wrap(ErrorCode::ScanFailed, "读取子目录失败", e))?
+            {
+                let file_entry = file_entry
+                    .map_err(|e| AppError::wrap(ErrorCode::ScanFailed, "读取文件项失败", e))?;
+                let file_path = file_entry.path();
+
+                if !file_path.is_file() {
+                    continue;
+                }
+
+                if let Some(file_name) = file_path.file_name().and_then(|n| n.to_str()) {
+                    if exe_regex.is_match(file_name) {
+                        exe_files.push(file_name.to_string());
+                    }
+                }
+            }
+
+            info!("扫描目录: {} | exe文件数: {}", folder_name, exe_files.len());
+
+            results.push(GameFolderScanResult {
+                folder_name,
+                folder_path: path.to_string_lossy().to_string(),
+                exe_files,
+            });
+        }
+
+        results.sort_by(|a, b| a.folder_name.cmp(&b.folder_name));
+        Ok(results)
+    })
+    .await
+    .unwrap_or_else(|e| {
         Err(AppError::new(
             ErrorCode::InternalError,
             format!("任务执行失败: {}", e),

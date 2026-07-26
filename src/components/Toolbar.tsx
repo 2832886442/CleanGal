@@ -36,46 +36,56 @@ export default function Toolbar() {
   })();
 
   return (
-    <header className="top-toolbar">
-      <span className="toolbar-title">{getViewTitle(state.activeNav, state.filters)}</span>
-      <span className="toolbar-count">{filteredCount} / {totalCount}</span>
+    <>
+      <header className="top-toolbar">
+        <span className="toolbar-title">{getViewTitle(state.activeNav, state.filters)}</span>
+        <span className="toolbar-count">{filteredCount} / {totalCount}</span>
 
-      <span className="toolbar-spacer" />
+        <span className="toolbar-spacer" />
 
-      <select
-        className="sort-select"
-        value={state.sort}
-        onChange={(e) => dispatch({ type: 'SET_SORT', payload: e.target.value })}
-        title="排序方式"
-      >
-        {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-
-      <div className="toolbar-group" role="group" aria-label="视图切换">
-        <button
-          className={`toolbar-btn${state.filters.view === 'grid' ? ' active' : ''}`}
-          title="网格视图"
-          onClick={() => dispatch({ type: 'SET_VIEW', payload: 'grid' })}
+        <select
+          className="sort-select"
+          value={state.sort}
+          onChange={(e) => dispatch({ type: 'SET_SORT', payload: e.target.value })}
+          title="排序方式"
         >
-          <Icon name="layout-grid" size={14} />
-        </button>
-        <button
-          className={`toolbar-btn${state.filters.view === 'list' ? ' active' : ''}`}
-          title="列表视图"
-          onClick={() => dispatch({ type: 'SET_VIEW', payload: 'list' })}
-        >
-          <Icon name="list" size={14} />
-        </button>
-      </div>
+          {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
 
-      <button
-        className={`toolbar-btn${state.batchMode ? ' active' : ''}`}
-        title={state.batchMode ? '退出批量' : '批量选择'}
-        onClick={() => dispatch({ type: 'TOGGLE_BATCH' })}
-      >
-        <Icon name="check-square" size={14} />
-        <span>{state.batchMode ? '退出' : '批量'}</span>
-      </button>
-    </header>
+        <div className="toolbar-group" role="group" aria-label="视图切换">
+          <button
+            className={`toolbar-btn${state.filters.view === 'grid' ? ' active' : ''}`}
+            title="网格视图"
+            onClick={() => dispatch({ type: 'SET_VIEW', payload: 'grid' })}
+          >
+            <Icon name="layout-grid" size={14} />
+          </button>
+          <button
+            className={`toolbar-btn${state.filters.view === 'list' ? ' active' : ''}`}
+            title="列表视图"
+            onClick={() => dispatch({ type: 'SET_VIEW', payload: 'list' })}
+          >
+            <Icon name="list" size={14} />
+          </button>
+        </div>
+
+        <button
+          className={`toolbar-btn${state.batchMode ? ' active' : ''}`}
+          title={state.batchMode ? '退出批量' : '批量选择'}
+          onClick={() => dispatch({ type: 'TOGGLE_BATCH' })}
+        >
+          <Icon name="check-square" size={14} />
+          <span>{state.batchMode ? '退出' : '批量'}</span>
+        </button>
+
+        <button
+          className="toolbar-btn"
+          title="导入游戏库"
+          onClick={() => window.dispatchEvent(new CustomEvent('open-import-modal'))}
+        >
+          <Icon name="folder-plus" size={14} />
+        </button>
+      </header>
+    </>
   );
 }
