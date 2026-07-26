@@ -8,9 +8,10 @@ import Toolbar from './components/Toolbar';
 import GameGrid from './components/GameGrid';
 import HomePage from './components/HomePage';
 import WelcomePage from './components/WelcomePage';
-import AboutPage from './components/AboutPage';
+
 import RankingPage from './components/RankingPage';
 import SettingsPage from './components/SettingsPage';
+import AboutPage from './components/AboutPage';
 import DetailModal from './components/DetailModal';
 import AddGameModal from './components/AddGameModal';
 import CategoryManager from './components/CategoryManager';
@@ -75,9 +76,9 @@ function AppInner() {
       const cats: string[] = [];
       (data.games || []).forEach((g: Game) => { if (g.category && g.category !== '未分类' && !cats.includes(g.category)) cats.push(g.category); });
       const stored = data.custom_categories || [];
-      
+
       let merged = [...new Set([...stored, ...cats])];
-      
+
       const oldLocalCats = localStorage.getItem('customCategories');
       if (oldLocalCats && stored.length === 0) {
         try {
@@ -85,7 +86,7 @@ function AppInner() {
           const migrated = [...new Set([...parsed, ...cats])];
           merged = migrated;
           dispatch({ type: 'SET_CUSTOM_CATEGORIES', payload: migrated });
-          invoke('update_custom_categories', { categories: migrated }).catch(() => {});
+          invoke('update_custom_categories', { categories: migrated }).catch(() => { });
           localStorage.removeItem('customCategories');
         } catch (e) { console.warn('迁移旧分类数据失败:', e); }
       } else {
@@ -182,10 +183,11 @@ function AppInner() {
   };
 
   const isGamesView = state.activeNav !== 'welcome' && state.activeNav !== 'overview'
-    && state.activeNav !== 'about' && state.activeNav !== 'ranking'
-    && state.activeNav !== 'settings';
+    && state.activeNav !== 'ranking'
+    && state.activeNav !== 'settings'
+    && state.activeNav !== 'about';
   const isRankingView = state.activeNav === 'ranking';
-  const isFullscreenView = state.activeNav === 'welcome' || state.activeNav === 'overview' || state.activeNav === 'about';
+  const isFullscreenView = state.activeNav === 'welcome' || state.activeNav === 'overview';
 
   const handleAppContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -210,12 +212,12 @@ function AppInner() {
           <WelcomePage />
         ) : state.activeNav === 'overview' ? (
           <HomePage onShowDetail={setShowDetail} />
-        ) : state.activeNav === 'about' ? (
-          <AboutPage />
         ) : state.activeNav === 'ranking' ? (
           <RankingPage />
         ) : state.activeNav === 'settings' ? (
           <SettingsPage />
+        ) : state.activeNav === 'about' ? (
+          <AboutPage />
         ) : (
           <GameGrid onShowDetail={setShowDetail} onAddGame={handleAddGame} onEditGame={handleEditGame} onDeleteGame={handleDeleteGame} />
         )}

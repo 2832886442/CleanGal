@@ -385,10 +385,6 @@ pub fn assets_dir() -> PathBuf {
     data_root().join("Assets")
 }
 
-pub fn sound_dir() -> PathBuf {
-    data_root().join("sound")
-}
-
 pub fn logo_file() -> PathBuf {
     let assets = assets_dir();
     // 尝试各种格式
@@ -485,7 +481,6 @@ fn ensure_data_dirs() {
         saves_dir(),
         cache_dir(),
         screenshots_dir(),
-        sound_dir(),
     ];
     for d in &dirs {
         let _ = fs::create_dir_all(d);

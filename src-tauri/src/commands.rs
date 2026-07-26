@@ -6,7 +6,7 @@ use chrono::Local;
 use log::{debug, info, warn};
 use rfd::FileDialog;
 use rodio;
-use serde_json::json;
+
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -383,7 +383,7 @@ pub async fn copy_cover(source_path: String, game_id: String) -> Result<String, 
     .map_err(to_frontend_error)
 }
 
-/// 备份数据到 %APPDATA%/KurisuGal/Backup/
+/// 备份游戏数据到 %APPDATA%/KurisuGal/Backup/
 #[tauri::command]
 pub async fn backup_data() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || -> Result<String, AppError> {
@@ -395,21 +395,18 @@ pub async fn backup_data() -> Result<String, String> {
         let timestamp = Local::now().format("%Y%m%d_%H%M%S").to_string();
         let backup_file = backup_dir.join(format!("kurisu_gal_backup_{}.json", timestamp));
 
-        let mut all_data = serde_json::Map::new();
         let games_path = crate::path_manager::games_file();
-        let games_content = fs::read_to_string(&games_path).unwrap_or_default();
-        all_data.insert(
-            "games".to_string(),
-            serde_json::from_str(&games_content).unwrap_or(json!({})),
-        );
-        let settings_path = crate::path_manager::settings_file();
-        let settings_content = fs::read_to_string(&settings_path).unwrap_or_default();
-        all_data.insert(
-            "settings".to_string(),
-            serde_json::from_str(&settings_content).unwrap_or(json!({})),
-        );
+        let games_data: AppData = if games_path.exists() {
+            let games_content = fs::read_to_string(&games_path)
+                .map_err(|e| AppError::wrap(ErrorCode::BackupFailed, "读取游戏数据文件失败", e))?;
+            serde_json::from_str(&games_content)
+                .map_err(|e| AppError::wrap(ErrorCode::BackupFailed, "解析游戏数据失败", e))?
+        } else {
+            info!("游戏数据文件不存在，备份空数据");
+            AppData::default()
+        };
 
-        let backup_json = serde_json::to_string_pretty(&all_data)
+        let backup_json = serde_json::to_string_pretty(&games_data)
             .map_err(|e| AppError::wrap(ErrorCode::BackupFailed, "序列化备份数据失败", e))?;
         fs::write(&backup_file, &backup_json)
             .map_err(|e| AppError::wrap(ErrorCode::BackupFailed, "写入备份文件失败", e))?;
@@ -417,8 +414,9 @@ pub async fn backup_data() -> Result<String, String> {
         let path_str = backup_file.to_string_lossy().to_string();
         crate::logger::log_data_backup(&path_str, true);
         info!(
-            "数据备份完成: {}, 耗时 {}ms",
+            "游戏数据备份完成: {}, 游戏数: {}, 耗时 {}ms",
             backup_file.display(),
+            games_data.games.len(),
             start.elapsed().as_millis()
         );
         Ok(path_str)
@@ -432,7 +430,7 @@ pub async fn backup_data() -> Result<String, String> {
     .map_err(to_frontend_error)
 }
 
-/// 恢复数据
+/// 恢复游戏数据
 #[tauri::command]
 pub async fn restore_data(file_path: String) -> Result<(), String> {
     let path = file_path.clone();
@@ -440,22 +438,37 @@ pub async fn restore_data(file_path: String) -> Result<(), String> {
         let canonical = utils::validate_path(&file_path)?;
         let content = fs::read_to_string(&canonical)
             .map_err(|e| AppError::wrap(ErrorCode::RestoreFailed, "读取备份文件失败", e))?;
-        let data: serde_json::Value = serde_json::from_str(&content)
-            .map_err(|e| AppError::wrap(ErrorCode::RestoreFailed, "解析备份文件失败", e))?;
 
-        if let Some(games) = data.get("games") {
-            let games_data: AppData = serde_json::from_value(games.clone())
-                .map_err(|e| AppError::wrap(ErrorCode::RestoreFailed, "解析游戏数据失败", e))?;
-            data_store::write_games(&games_data)?;
-            update_cache(&games_data);
-        }
-        if let Some(settings) = data.get("settings") {
-            let settings_data: Settings = serde_json::from_value(settings.clone())
-                .map_err(|e| AppError::wrap(ErrorCode::RestoreFailed, "解析设置数据失败", e))?;
-            data_store::write_settings(&settings_data)?;
-        }
+        let games_data: AppData = match serde_json::from_str(&content) {
+            Ok(data) => data,
+            Err(_) => match serde_json::from_str::<serde_json::Value>(&content) {
+                Ok(value) => {
+                    if let Some(games) = value.get("games") {
+                        serde_json::from_value::<AppData>(games.clone()).map_err(|e| {
+                            AppError::wrap(ErrorCode::RestoreFailed, "解析游戏数据失败", e)
+                        })?
+                    } else {
+                        return Err(AppError::new(
+                            ErrorCode::RestoreFailed,
+                            "备份文件格式无效，未找到游戏数据",
+                        ));
+                    }
+                }
+                Err(e) => {
+                    return Err(AppError::wrap(
+                        ErrorCode::RestoreFailed,
+                        "解析备份文件失败",
+                        e,
+                    ))
+                }
+            },
+        };
+
+        data_store::write_games(&games_data)?;
+        update_cache(&games_data);
+
         crate::logger::log_data_restore(&file_path, true);
-        info!("数据恢复完成");
+        info!("游戏数据恢复完成, 游戏数: {}", games_data.games.len());
         Ok(())
     })
     .await
@@ -510,19 +523,38 @@ pub async fn get_settings() -> Result<Settings, String> {
         .map_err(to_frontend_error)
 }
 
-/// 保存设置
+/// 保存设置（增量更新，只修改传入的字段）
 #[tauri::command]
 pub async fn save_settings(app_handle: AppHandle, settings: Settings) -> Result<(), String> {
     let handle = app_handle.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::settings::save_settings(&handle, &settings))
-        .await
-        .unwrap_or_else(|e| {
-            Err(AppError::new(
-                ErrorCode::InternalError,
-                format!("任务执行失败: {}", e),
-            ))
-        })
-        .map_err(to_frontend_error)
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), AppError> {
+        let mut current_settings = crate::settings::load_settings().unwrap_or_default();
+
+        if !settings.theme.is_empty() {
+            current_settings.theme = settings.theme;
+        }
+        current_settings.window_radius = settings.window_radius;
+        current_settings.startup = settings.startup;
+        if !settings.close_action.is_empty() {
+            current_settings.close_action = settings.close_action;
+        }
+        if !settings.default_view.is_empty() {
+            current_settings.default_view = settings.default_view;
+        }
+        if !settings.data_root.is_empty() {
+            current_settings.data_root = settings.data_root;
+        }
+
+        crate::settings::save_settings(&handle, &current_settings)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
 }
 
 /// 设置开机自启
@@ -530,9 +562,53 @@ pub async fn save_settings(app_handle: AppHandle, settings: Settings) -> Result<
 pub async fn set_startup(app_handle: AppHandle, enabled: bool) -> Result<(), String> {
     let handle = app_handle.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), AppError> {
-        let mut settings = crate::settings::load_settings()?;
+        log::info!("设置开机自启: {}", enabled);
+
+        let result = crate::settings::set_startup_enabled(&handle, enabled);
+
+        let mut settings = crate::settings::load_settings().unwrap_or_default();
         settings.startup = enabled;
-        crate::settings::save_settings(&handle, &settings)
+        if let Err(e) = crate::settings::save_settings_without_startup(&handle, &settings) {
+            log::warn!("保存设置失败: {}", e);
+        }
+
+        result
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+/// 检查开机自启状态
+#[tauri::command]
+pub async fn check_startup(app_handle: AppHandle) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<bool, AppError> {
+        let app_name = &app_handle.config().identifier;
+        let app_path = std::env::current_exe()
+            .map_err(|e| {
+                AppError::wrap(ErrorCode::StartupConfigFailed, "获取可执行文件路径失败", e)
+            })?
+            .to_string_lossy()
+            .to_string();
+
+        let launch = auto_launch::AutoLaunchBuilder::new()
+            .set_app_name(app_name)
+            .set_app_path(&app_path)
+            .set_use_launch_agent(false)
+            .build()
+            .map_err(|e| AppError::wrap(ErrorCode::StartupConfigFailed, "创建启动项配置失败", e))?;
+
+        let enabled = launch.is_enabled().map_err(|e| {
+            AppError::wrap(ErrorCode::StartupConfigFailed, "检查开机自启状态失败", e)
+        })?;
+
+        log::info!("开机自启状态: {}", enabled);
+        Ok(enabled)
     })
     .await
     .unwrap_or_else(|e| {
@@ -1926,10 +2002,16 @@ pub fn play_screenshot_sound(app_handle: Option<&tauri::AppHandle>) {
                 tauri::path::BaseDirectory::Resource,
             ) {
                 Ok(p) => p,
-                Err(_) => crate::path_manager::sound_dir().join("screenshot.wav"),
+                Err(_) => {
+                    warn!("无法解析截图音效资源路径");
+                    return;
+                }
             }
         }
-        None => crate::path_manager::sound_dir().join("screenshot.wav"),
+        None => {
+            warn!("缺少 AppHandle，无法播放截图音效");
+            return;
+        }
     };
 
     if !sound_path.exists() {

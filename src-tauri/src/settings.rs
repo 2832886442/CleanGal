@@ -9,19 +9,31 @@ pub fn load_settings() -> Result<Settings, AppError> {
     data_store::read_settings()
 }
 
-/// 保存设置
+/// 保存设置（包含开机自启处理）
 pub fn save_settings(app_handle: &AppHandle, settings: &Settings) -> Result<(), AppError> {
     validate_settings(settings)?;
-    // 如果数据根目录变更，更新路径管理器
     if !settings.data_root.is_empty() {
         crate::path_manager::set_data_root(&settings.data_root)?;
     }
     data_store::write_settings(settings)?;
-    // 处理开机自启
     if let Err(e) = set_startup_enabled(app_handle, settings.startup) {
         warn!("设置开机自启失败（非关键错误）: {}", e);
     }
     debug!("设置已保存");
+    Ok(())
+}
+
+/// 保存设置（不处理开机自启，用于避免递归调用）
+pub fn save_settings_without_startup(
+    _app_handle: &AppHandle,
+    settings: &Settings,
+) -> Result<(), AppError> {
+    validate_settings(settings)?;
+    if !settings.data_root.is_empty() {
+        crate::path_manager::set_data_root(&settings.data_root)?;
+    }
+    data_store::write_settings(settings)?;
+    debug!("设置已保存（跳过开机自启处理）");
     Ok(())
 }
 
@@ -36,12 +48,6 @@ fn validate_settings(settings: &Settings) -> Result<(), AppError> {
         return Err(AppError::new(
             ErrorCode::InvalidInput,
             "窗口圆角不能超过 50px",
-        ));
-    }
-    if settings.zoom < 0.5 || settings.zoom > 3.0 {
-        return Err(AppError::new(
-            ErrorCode::InvalidInput,
-            "缩放比例必须在 0.5-3.0 之间",
         ));
     }
     if !["exit", "tray"].contains(&settings.close_action.as_str()) {
@@ -59,7 +65,7 @@ fn validate_settings(settings: &Settings) -> Result<(), AppError> {
     Ok(())
 }
 
-fn set_startup_enabled(app_handle: &AppHandle, enabled: bool) -> Result<(), AppError> {
+pub fn set_startup_enabled(app_handle: &AppHandle, enabled: bool) -> Result<(), AppError> {
     let app_name = &app_handle.config().identifier;
     let app_path = std::env::current_exe()
         .map_err(|e| AppError::wrap(ErrorCode::StartupConfigFailed, "获取可执行文件路径失败", e))?

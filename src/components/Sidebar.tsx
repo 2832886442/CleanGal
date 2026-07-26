@@ -59,15 +59,6 @@ export default function Sidebar({ onAddGame, onManageCats }: { onAddGame: () => 
         <Icon name="home" size={20} />
       </button>
 
-      <button
-        className={`sidebar-btn${state.activeNav === 'about' ? ' active' : ''}`}
-        data-nav="about"
-        title="关于我们"
-        onClick={() => handleNav('about')}
-      >
-        <Icon name="info" size={20} />
-      </button>
-
       <span className="sidebar-divider" aria-hidden="true" />
 
       <button
@@ -111,6 +102,13 @@ export default function Sidebar({ onAddGame, onManageCats }: { onAddGame: () => 
         onClick={() => handleNav('settings', {})}
       >
         <Icon name="settings" size={20} />
+      </button>
+      <button
+        className={`sidebar-btn${state.activeNav === 'about' ? ' active' : ''}`}
+        title="关于"
+        onClick={() => handleNav('about', {})}
+      >
+        <Icon name="info" size={20} />
       </button>
     </nav>
   );

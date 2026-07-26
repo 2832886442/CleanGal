@@ -11,7 +11,9 @@ mod path_manager;
 mod settings;
 mod utils;
 
-use tauri::Emitter;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{Emitter, Manager};
 
 #[cfg(target_os = "windows")]
 fn start_f12_listener(app_handle: tauri::AppHandle) {
@@ -174,6 +176,7 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::set_startup,
+            commands::check_startup,
             commands::batch_update_category,
             commands::get_custom_categories,
             commands::update_custom_categories,
@@ -213,6 +216,31 @@ pub fn run() {
             commands::clear_rank_level,
             commands::update_rank_level,
         ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                log::info!("收到关闭请求事件，窗口: {}", window.label());
+                let settings = match crate::settings::load_settings() {
+                    Ok(s) => s,
+                    Err(e) => {
+                        log::warn!("读取设置失败，使用默认值: {}", e);
+                        crate::models::Settings::default()
+                    }
+                };
+
+                log::info!("关闭请求，close_action={}", settings.close_action);
+
+                if settings.close_action == "tray" {
+                    log::info!("用户选择最小化到托盘");
+                    api.prevent_close();
+                    window
+                        .hide()
+                        .unwrap_or_else(|e| log::warn!("隐藏窗口失败: {}", e));
+                } else {
+                    log::info!("用户选择退出程序，执行退出");
+                    window.app_handle().exit(0);
+                }
+            }
+        })
         .setup(|app| {
             let install_dir = std::env::current_exe()
                 .ok()
@@ -226,6 +254,46 @@ pub fn run() {
 
             #[cfg(target_os = "windows")]
             start_f12_listener(app.handle().clone());
+
+            if let Some(main_window) = app.get_webview_window("main") {
+                let main_window_clone2 = main_window.clone();
+                let app_handle_clone = app.handle().clone();
+
+                let show_menu_item =
+                    MenuItem::with_id(&app_handle_clone, "show", "显示窗口", true, None::<&str>)
+                        .unwrap();
+                let exit_menu_item =
+                    MenuItem::with_id(&app_handle_clone, "exit", "退出程序", true, None::<&str>)
+                        .unwrap();
+
+                let menu = Menu::with_items(&app_handle_clone, &[&show_menu_item, &exit_menu_item])
+                    .unwrap();
+
+                if let Ok(_tray_icon) = TrayIconBuilder::new()
+                    .icon(app_handle_clone.default_window_icon().unwrap().clone())
+                    .menu(&menu)
+                    .show_menu_on_left_click(false)
+                    .on_menu_event(move |_, event| match event.id().as_ref() {
+                        "show" => {
+                            main_window_clone2
+                                .show()
+                                .unwrap_or_else(|e| log::warn!("显示窗口失败: {}", e));
+                            main_window_clone2
+                                .set_focus()
+                                .unwrap_or_else(|e| log::warn!("设置窗口焦点失败: {}", e));
+                        }
+                        "exit" => {
+                            std::process::exit(0);
+                        }
+                        _ => {}
+                    })
+                    .build(&app_handle_clone)
+                {
+                    log::info!("托盘图标已创建");
+                } else {
+                    log::warn!("创建托盘图标失败");
+                }
+            }
 
             log::info!("KurisuGal v{} 启动完成", env!("CARGO_PKG_VERSION"));
             Ok(())

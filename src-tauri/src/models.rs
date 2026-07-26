@@ -27,7 +27,9 @@ pub struct Game {
     pub screenshots: Vec<String>,
 }
 
-fn default_color() -> String { "#9ca3af".to_string() }
+fn default_color() -> String {
+    "#9ca3af".to_string()
+}
 
 /// 排名等级
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -75,15 +77,18 @@ pub struct AppData {
 
 /// 应用设置
 #[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub theme: String,
+    #[serde(alias = "window_radius")]
     pub window_radius: u32,
-    pub zoom: f64,
     pub startup: bool,
+    #[serde(alias = "close_action")]
     pub close_action: String,
+    #[serde(alias = "default_view")]
     pub default_view: String,
     /// 自定义数据存储路径（空字符串 = 使用默认 install_dir/Data）
-    #[serde(default)]
+    #[serde(default, alias = "data_root")]
     pub data_root: String,
 }
 
@@ -92,11 +97,104 @@ impl Default for Settings {
         Self {
             theme: "system".into(),
             window_radius: 14,
-            zoom: 1.0,
             startup: false,
             close_action: "tray".into(),
             default_view: "grid".into(),
             data_root: String::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json;
+
+    #[test]
+    fn test_settings_serialize_camel_case() {
+        let settings = Settings {
+            theme: "dark".into(),
+            window_radius: 10,
+            startup: true,
+            close_action: "exit".into(),
+            default_view: "list".into(),
+            data_root: "/custom/path".into(),
+        };
+
+        let json = serde_json::to_string(&settings).unwrap();
+        println!("序列化结果: {}", json);
+
+        assert!(json.contains("\"closeAction\""));
+        assert!(json.contains("\"defaultView\""));
+        assert!(json.contains("\"windowRadius\""));
+        assert!(!json.contains("\"close_action\""));
+    }
+
+    #[test]
+    fn test_settings_deserialize_camel_case() {
+        let json = r#"{
+            "theme": "dark",
+            "windowRadius": 10,
+            "startup": true,
+            "closeAction": "exit",
+            "defaultView": "list",
+            "dataRoot": "/custom/path"
+        }"#;
+
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.theme, "dark");
+        assert_eq!(settings.window_radius, 10);
+        assert_eq!(settings.startup, true);
+        assert_eq!(settings.close_action, "exit");
+        assert_eq!(settings.default_view, "list");
+        assert_eq!(settings.data_root, "/custom/path");
+    }
+
+    #[test]
+    fn test_settings_deserialize_snake_case() {
+        let json = r#"{
+            "theme": "dark",
+            "window_radius": 10,
+            "startup": true,
+            "close_action": "exit",
+            "default_view": "list",
+            "data_root": "/custom/path"
+        }"#;
+
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.theme, "dark");
+        assert_eq!(settings.window_radius, 10);
+        assert_eq!(settings.startup, true);
+        assert_eq!(settings.close_action, "exit");
+        assert_eq!(settings.default_view, "list");
+        assert_eq!(settings.data_root, "/custom/path");
+    }
+
+    #[test]
+    fn test_settings_deserialize_mixed_case() {
+        let json = r#"{
+            "theme": "dark",
+            "window_radius": 10,
+            "startup": true,
+            "closeAction": "exit",
+            "default_view": "grid"
+        }"#;
+
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.close_action, "exit");
+        assert_eq!(settings.default_view, "grid");
+    }
+
+    #[test]
+    fn test_settings_partial_fields() {
+        let json = r#"{
+            "closeAction": "exit"
+        }"#;
+
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.close_action, "exit");
+        assert_eq!(settings.theme, "system");
+        assert_eq!(settings.default_view, "grid");
+        assert_eq!(settings.startup, false);
     }
 }

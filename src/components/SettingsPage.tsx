@@ -27,12 +27,10 @@ export default function SettingsPage() {
   const { state, dispatch } = useGame();
 
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system');
-  const [radius, setRadius] = useState(localStorage.getItem('window-radius') || '14');
-  const [zoom, setZoom] = useState(localStorage.getItem('zoom') || '1.0');
-  const [startup, setStartup] = useState(localStorage.getItem('startup') === 'true');
-  const [closeAction, setCloseAction] = useState(localStorage.getItem('close-action') || 'tray');
-  const [defaultView, setDefaultView] = useState(localStorage.getItem('default-view') || 'grid');
-  const [pageSize, setPageSizeState] = useState(localStorage.getItem('pageSize') || '24');
+  const [startup, setStartup] = useState(false);
+  const [closeAction, setCloseAction] = useState(localStorage.getItem('closeAction') || 'tray');
+  const [defaultView, setDefaultView] = useState(localStorage.getItem('defaultView') || 'grid');
+
   const [dataRoot, setDataRoot] = useState('');
   const [dataInfo, setDataInfo] = useState('加载中...');
   const [showMigrate, setShowMigrate] = useState(false);
@@ -42,7 +40,18 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadDataRootInfo();
+    loadStartupStatus();
   }, []);
+
+  const loadStartupStatus = async () => {
+    try {
+      const status = await invoke<boolean>('check_startup');
+      setStartup(status);
+      localStorage.setItem('startup', status ? 'true' : 'false');
+    } catch (e) {
+      console.error('获取开机自启状态失败:', e);
+    }
+  };
 
   const loadDataRootInfo = async () => {
     try {
@@ -68,17 +77,6 @@ export default function SettingsPage() {
     setTheme(newTheme);
   };
 
-  const applyRadius = (newRadius: string) => {
-    setRadius(newRadius);
-    localStorage.setItem('window-radius', newRadius);
-    document.documentElement.style.setProperty('--radius', newRadius + 'px');
-  };
-
-  const applyZoom = (newZoom: string) => {
-    setZoom(newZoom);
-    localStorage.setItem('zoom', newZoom);
-  };
-
   const applyStartup = (newStartup: boolean) => {
     setStartup(newStartup);
     localStorage.setItem('startup', newStartup ? 'true' : 'false');
@@ -95,14 +93,6 @@ export default function SettingsPage() {
     setDefaultView(newView);
     localStorage.setItem('default-view', newView);
     invoke('save_settings', { settings: { defaultView: newView } }).catch(() => { });
-  };
-
-  const applyPageSize = (newSize: string) => {
-    setPageSizeState(newSize);
-    localStorage.setItem('pageSize', newSize);
-    if (String(state.pageSize) !== newSize) {
-      dispatch({ type: 'SET_PAGE_SIZE', payload: parseInt(newSize) });
-    }
   };
 
   const handleBackup = async () => {
@@ -204,48 +194,6 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="settings-item">
-            <label className="settings-label">窗口圆角</label>
-            <div className="settings-control-row">
-              <input
-                type="range"
-                min="0"
-                max="20"
-                value={radius}
-                onChange={(e) => applyRadius(e.target.value)}
-                className="settings-range"
-              />
-              <span className="settings-hint">{radius}px</span>
-            </div>
-          </div>
-
-          <div className="settings-item">
-            <label className="settings-label">界面缩放</label>
-            <select
-              value={zoom}
-              onChange={(e) => applyZoom(e.target.value)}
-              className="settings-select"
-            >
-              <option value="0.9">90%</option>
-              <option value="1.0">100%</option>
-              <option value="1.1">110%</option>
-              <option value="1.2">120%</option>
-            </select>
-          </div>
-
-          <div className="settings-item">
-            <label className="settings-label">每页显示</label>
-            <select
-              value={pageSize}
-              onChange={(e) => applyPageSize(e.target.value)}
-              className="settings-select"
-            >
-              <option value="12">12 个</option>
-              <option value="24">24 个</option>
-              <option value="48">48 个</option>
-              <option value="96">96 个</option>
-            </select>
-          </div>
         </div>
 
         <div className="settings-section">
@@ -331,15 +279,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="settings-section settings-about-link">
-          <h2 className="settings-section-title">
-            <Icon name="info" size={16} /> 关于
-          </h2>
-          <div className="settings-about-hint">
-            <Icon name="info" size={14} />
-            <span>项目信息已移至「关于我们」页面,可从左侧导航栏进入。</span>
-          </div>
-        </div>
+
       </div>
 
       {showMigrate && (

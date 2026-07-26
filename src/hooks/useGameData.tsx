@@ -57,10 +57,21 @@ const GameContext = createContext<{
   getTags: () => Record<string, number>;
 } | null>(null);
 
+const getDefaultNav = () => {
+  const defaultView = localStorage.getItem('default-view') || 'grid';
+  return defaultView === 'list' ? 'all' : 'all';
+};
+
 const initialState: GameState = {
   games: [],
-  activeNav: 'welcome',
-  filters: { category: 'all', tag: null, search: '', view: 'grid', favorites: false },
+  activeNav: getDefaultNav(),
+  filters: { 
+    category: 'all', 
+    tag: null, 
+    search: '', 
+    view: localStorage.getItem('default-view') || 'grid', 
+    favorites: false 
+  },
   sort: localStorage.getItem('sort') || 'name-asc',
   batchMode: false,
   selectedIds: [],

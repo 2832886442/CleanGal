@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useGame } from '../hooks/useGameData';
-import useAppVersion from '../hooks/useAppVersion';
 import { showToast } from './Toast';
 import { formatError } from '../utils';
 import Modal from './Modal';
@@ -27,15 +26,12 @@ interface CleanupResult {
 
 export default function SettingsModal({ onClose, onRefresh }: { onClose: () => void; onRefresh: () => Promise<void> }) {
   const { state, dispatch } = useGame();
-  const appVersion = useAppVersion();
 
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system');
-  const [radius, setRadius] = useState(localStorage.getItem('window-radius') || '14');
-  const [zoom, setZoom] = useState(localStorage.getItem('zoom') || '1.0');
-  const [startup, setStartup] = useState(localStorage.getItem('startup') === 'true');
-  const [closeAction, setCloseAction] = useState(localStorage.getItem('close-action') || 'tray');
-  const [defaultView, setDefaultView] = useState(localStorage.getItem('default-view') || 'grid');
-  const [pageSize, setPageSizeState] = useState(localStorage.getItem('pageSize') || '24');
+  const [startup, setStartup] = useState(false);
+  const [closeAction, setCloseAction] = useState(localStorage.getItem('closeAction') || 'tray');
+  const [defaultView, setDefaultView] = useState(localStorage.getItem('defaultView') || 'grid');
+
   const [dataRoot, setDataRoot] = useState('');
   const [dataInfo, setDataInfo] = useState('加载中...');
   const [showMigrate, setShowMigrate] = useState(false);
@@ -45,7 +41,18 @@ export default function SettingsModal({ onClose, onRefresh }: { onClose: () => v
 
   useEffect(() => {
     loadDataRootInfo();
+    loadStartupStatus();
   }, []);
+
+  const loadStartupStatus = async () => {
+    try {
+      const status = await invoke<boolean>('check_startup');
+      setStartup(status);
+      localStorage.setItem('startup', status ? 'true' : 'false');
+    } catch (e) {
+      console.error('获取开机自启状态失败:', e);
+    }
+  };
 
   const loadDataRootInfo = async () => {
     try {
@@ -58,32 +65,38 @@ export default function SettingsModal({ onClose, onRefresh }: { onClose: () => v
     }
   };
 
-  const handleSave = async () => {
-    if (theme === 'system') localStorage.removeItem('theme');
-    else localStorage.setItem('theme', theme);
-
+  const applyTheme = (newTheme: string) => {
     document.documentElement.classList.remove('dark', 'light', 'neon', 'glass', 'nexus', 'system');
-    if (theme !== 'system') {
-      document.documentElement.classList.add(theme);
+    if (newTheme !== 'system') {
+      document.documentElement.classList.add(newTheme);
+      localStorage.setItem('theme', newTheme);
     } else {
+      localStorage.removeItem('theme');
       const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.add(isDark ? 'dark' : 'light');
     }
+    setTheme(newTheme);
+  };
 
-    localStorage.setItem('window-radius', radius);
-    document.documentElement.style.setProperty('--radius', radius + 'px');
+  const applyStartup = (newStartup: boolean) => {
+    setStartup(newStartup);
+    localStorage.setItem('startup', newStartup ? 'true' : 'false');
+    invoke('set_startup', { enabled: newStartup }).catch(() => { });
+  };
 
-    localStorage.setItem('zoom', zoom);
-    localStorage.setItem('startup', startup ? 'true' : 'false');
-    localStorage.setItem('close-action', closeAction);
-    localStorage.setItem('default-view', defaultView);
-    localStorage.setItem('pageSize', pageSize);
+  const applyCloseAction = (newAction: string) => {
+    setCloseAction(newAction);
+    localStorage.setItem('close-action', newAction);
+    invoke('save_settings', { settings: { closeAction: newAction } }).catch(() => { });
+  };
 
-    if (String(state.pageSize) !== pageSize) {
-      dispatch({ type: 'SET_PAGE_SIZE', payload: parseInt(pageSize) });
-    }
+  const applyDefaultView = (newView: string) => {
+    setDefaultView(newView);
+    localStorage.setItem('default-view', newView);
+    invoke('save_settings', { settings: { defaultView: newView } }).catch(() => { });
+  };
 
-    try { await invoke('set_startup', { enabled: startup }); } catch (e) { /* ignore */ }
+  const handleSave = async () => {
     try { await invoke('save_settings', { settings: { startup, closeAction, defaultView } }); } catch (e) { /* ignore */ }
 
     onClose();
@@ -174,35 +187,12 @@ export default function SettingsModal({ onClose, onRefresh }: { onClose: () => v
                   key={t.value}
                   className={`opt-btn${theme === t.value ? ' active' : ''}`}
                   data-theme={t.value}
-                  onClick={() => setTheme(t.value)}
+                  onClick={() => applyTheme(t.value)}
                 >
                   <Icon name={t.icon} size={14} /> {t.label}
                 </button>
               ))}
             </div>
-          </div>
-          <div className="setting-row">
-            <label>窗口圆角</label>
-            <input type="range" min="0" max="20" value={radius} onChange={(e) => setRadius(e.target.value)} />
-            <span className="hint">{radius}px</span>
-          </div>
-          <div className="setting-row">
-            <label>界面缩放</label>
-            <select value={zoom} onChange={(e) => setZoom(e.target.value)}>
-              <option value="0.9">90%</option>
-              <option value="1.0">100%</option>
-              <option value="1.1">110%</option>
-              <option value="1.2">120%</option>
-            </select>
-          </div>
-          <div className="setting-row">
-            <label>每页显示</label>
-            <select value={pageSize} onChange={(e) => setPageSizeState(e.target.value)}>
-              <option value="12">12 个</option>
-              <option value="24">24 个</option>
-              <option value="48">48 个</option>
-              <option value="96">96 个</option>
-            </select>
           </div>
         </div>
 
@@ -241,20 +231,20 @@ export default function SettingsModal({ onClose, onRefresh }: { onClose: () => v
           <div className="setting-row">
             <label>开机自启</label>
             <label className="toggle">
-              <input type="checkbox" checked={startup} onChange={(e) => setStartup(e.target.checked)} />
+              <input type="checkbox" checked={startup} onChange={(e) => applyStartup(e.target.checked)} />
               <span className="toggle-track"><span className="toggle-thumb"></span></span>
             </label>
           </div>
           <div className="setting-row">
             <label>关闭窗口时</label>
-            <select value={closeAction} onChange={(e) => setCloseAction(e.target.value)}>
+            <select value={closeAction} onChange={(e) => applyCloseAction(e.target.value)}>
               <option value="exit">退出程序</option>
               <option value="tray">最小化到托盘</option>
             </select>
           </div>
           <div className="setting-row">
             <label>默认启动视图</label>
-            <select value={defaultView} onChange={(e) => setDefaultView(e.target.value)}>
+            <select value={defaultView} onChange={(e) => applyDefaultView(e.target.value)}>
               <option value="grid">网格视图</option>
               <option value="list">列表视图</option>
             </select>
@@ -266,16 +256,6 @@ export default function SettingsModal({ onClose, onRefresh }: { onClose: () => v
             <Icon name="save" size={14} /> 保存设置
           </button>
           <button className="btn btn-secondary" onClick={onClose}>取消</button>
-        </div>
-
-        <div className="settings-section about-section">
-          <h4><Icon name="info" size={14} /> 关于</h4>
-          <div className="about-info">
-            <div className="about-row"><span className="about-label">软件名称</span><span className="about-value">KurisuGal Galgame 管理器</span></div>
-            <div className="about-row"><span className="about-label">版本</span><span className="about-value">v{appVersion || '...'}</span></div>
-            <div className="about-row"><span className="about-label">制作人</span><span className="about-value">CoolSomeBody</span></div>
-            <div className="about-row"><span className="about-label">GitHub</span><a className="about-link" href="https://github.com/2832886442/KurisuGalManager" target="_blank" rel="noopener noreferrer">github.com/2832886442/KurisuGalManager</a></div>
-          </div>
         </div>
       </Modal>
 
