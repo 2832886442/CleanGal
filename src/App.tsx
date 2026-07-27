@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { GameProvider, useGame, Game } from './hooks/useGameData';
 import Sidebar from './components/Sidebar';
+import Icon from './components/Icon';
 import Panel from './components/Panel';
 import Toolbar from './components/Toolbar';
 import GameGrid from './components/GameGrid';
@@ -10,6 +11,7 @@ import HomePage from './components/HomePage';
 import WelcomePage from './components/WelcomePage';
 
 import RankingPage from './components/RankingPage';
+import RatingPage from './components/RatingPage';
 import SettingsPage from './components/SettingsPage';
 import AboutPage from './components/AboutPage';
 import DetailModal from './components/DetailModal';
@@ -58,6 +60,8 @@ function AppInner() {
   const [showDetail, setShowDetail] = useState<string | null>(null);
   const [editGameId, setEditGameId] = useState<string | undefined>(undefined);
   const [showImport, setShowImport] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarToggleVisible, setSidebarToggleVisible] = useState(false);
 
   const loadGames = useCallback(async () => {
     try {
@@ -191,11 +195,27 @@ function AppInner() {
     finally { dispatch({ type: 'SET_LOADING', payload: null }); }
   };
 
+  const handleBatchDelete = async () => {
+    const count = state.selectedIds.length;
+    if (count === 0) { showToast('warning', '请选择要删除的游戏'); return; }
+    if (!window.confirm(`确定要删除选中的 ${count} 个游戏吗？此操作不可撤销。`)) { return; }
+    try {
+      dispatch({ type: 'SET_LOADING', payload: '批量删除中...' });
+      const data = await invoke<BatchUpdateResult>('batch_delete_games', { gameIds: state.selectedIds });
+      dispatch({ type: 'SET_GAMES', payload: data.games || [] });
+      dispatch({ type: 'EXIT_BATCH' });
+      showToast('success', `已删除 ${count} 个游戏`);
+    } catch (e) { showToast('error', formatError('批量删除', e)); }
+    finally { dispatch({ type: 'SET_LOADING', payload: null }); }
+  };
+
   const isGamesView = state.activeNav !== 'welcome' && state.activeNav !== 'overview'
     && state.activeNav !== 'ranking'
+    && state.activeNav !== 'rating'
     && state.activeNav !== 'settings'
     && state.activeNav !== 'about';
   const isRankingView = state.activeNav === 'ranking';
+  const isRatingView = state.activeNav === 'rating';
   const isFullscreenView = state.activeNav === 'welcome' || state.activeNav === 'overview';
 
   const handleAppContextMenu = useCallback((e: React.MouseEvent) => {
@@ -203,18 +223,31 @@ function AppInner() {
   }, []);
 
   return (
-    <div className="app" onContextMenu={handleAppContextMenu}>
+    <div className={`app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`} onContextMenu={handleAppContextMenu}>
       <Sidebar
         onAddGame={handleAddGame}
         onManageCats={() => setShowCats(true)}
       />
-      {!isFullscreenView && !isRankingView && state.activeNav !== 'settings' && <Panel onManageCats={() => setShowCats(true)} />}
+      <div
+        className="sidebar-toggle-zone"
+        onMouseEnter={() => setSidebarToggleVisible(true)}
+        onMouseLeave={() => setSidebarToggleVisible(false)}
+      >
+        <button
+          className={`sidebar-toggle${sidebarToggleVisible ? ' visible' : ''}`}
+          onClick={() => setSidebarCollapsed(v => !v)}
+          title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
+        >
+          <Icon name={sidebarCollapsed ? 'chevron-right' : 'chevron-left'} size={16} />
+        </button>
+      </div>
+      {isGamesView && <Panel onManageCats={() => setShowCats(true)} />}
       <main className="main-content">
         {isGamesView && <Toolbar />}
         {isGamesView && (
           <>
             <FloatToolbar onAddGame={handleAddGame} onRefresh={loadGames} />
-            {state.batchMode && <BatchBar onApply={handleBatchApply} />}
+            {state.batchMode && <BatchBar onApply={handleBatchApply} onDelete={handleBatchDelete} />}
           </>
         )}
         {state.activeNav === 'welcome' ? (
@@ -223,6 +256,8 @@ function AppInner() {
           <HomePage onShowDetail={setShowDetail} />
         ) : state.activeNav === 'ranking' ? (
           <RankingPage />
+        ) : state.activeNav === 'rating' ? (
+          <RatingPage />
         ) : state.activeNav === 'settings' ? (
           <SettingsPage />
         ) : state.activeNav === 'about' ? (

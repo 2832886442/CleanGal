@@ -24,6 +24,8 @@ export default function Sidebar({ onAddGame, onManageCats }: { onAddGame: () => 
   const handleNav = (nav: string, filters?: { category?: string; tag?: string | null; favorites?: boolean }) => {
     if (nav === 'ranking') {
       dispatch({ type: 'SET_ACTIVE_NAV', payload: 'ranking' });
+    } else if (nav === 'rating') {
+      dispatch({ type: 'SET_ACTIVE_NAV', payload: 'rating' });
     } else if (nav === 'settings') {
       dispatch({ type: 'SET_ACTIVE_NAV', payload: 'settings' });
     } else if (nav === 'welcome' || nav === 'overview' || nav === 'about') {
@@ -86,6 +88,15 @@ export default function Sidebar({ onAddGame, onManageCats }: { onAddGame: () => 
         onClick={() => handleNav('ranking', {})}
       >
         <Icon name="trophy" size={20} />
+      </button>
+
+      <button
+        className={`sidebar-btn${state.activeNav === 'rating' ? ' active' : ''}`}
+        data-nav="rating"
+        title="评分"
+        onClick={() => handleNav('rating', {})}
+      >
+        <Icon name="chart-radar" size={20} />
       </button>
 
       <span className="sidebar-spacer"></span>

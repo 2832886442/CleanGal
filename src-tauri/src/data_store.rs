@@ -1,5 +1,5 @@
 use crate::error::{AppError, ErrorCode};
-use crate::models::{AppData, Game, Ranking, Settings};
+use crate::models::{AppData, Game, Ranking, Rating, Settings};
 use crate::path_manager;
 use log::info;
 use std::fs;
@@ -18,6 +18,11 @@ pub fn get_games_only_path() -> PathBuf {
 /// 获取排名文件路径
 pub fn get_rankings_path() -> PathBuf {
     path_manager::rankings_file()
+}
+
+/// 获取评分文件路径
+pub fn get_ratings_path() -> PathBuf {
+    path_manager::ratings_file()
 }
 
 /// 获取设置文件路径
@@ -99,7 +104,7 @@ pub fn get_categories_path() -> PathBuf {
     path_manager::categories_file()
 }
 
-/// 读取完整游戏数据（合并 games.json + rankings.json + categories.json）
+/// 读取完整游戏数据（合并 games.json + rankings.json + categories.json + ratings.json）
 pub fn read_games() -> Result<AppData, AppError> {
     // 自动迁移旧格式
     migrate_if_needed()?;
@@ -107,19 +112,22 @@ pub fn read_games() -> Result<AppData, AppError> {
     let games: Vec<Game> = read_json_file(&get_games_only_path())?;
     let rankings: Vec<Ranking> = read_json_file(&get_rankings_path())?;
     let custom_categories: Vec<String> = read_json_file(&get_categories_path())?;
+    let ratings: Vec<Rating> = read_json_file(&get_ratings_path())?;
 
     Ok(AppData {
         games,
         rankings,
         custom_categories,
+        ratings,
     })
 }
 
-/// 写入完整游戏数据到三个文件（用于备份/恢复等场景）
+/// 写入完整游戏数据到多个文件（用于备份/恢复等场景）
 pub fn write_games(data: &AppData) -> Result<(), AppError> {
     write_games_only(&data.games)?;
     write_rankings_only(&data.rankings)?;
     write_categories_only(&data.custom_categories)?;
+    write_ratings_only(&data.ratings)?;
     Ok(())
 }
 
@@ -142,6 +150,13 @@ pub fn write_rankings_only(rankings: &[Ranking]) -> Result<(), AppError> {
     let content = serde_json::to_string_pretty(rankings)
         .map_err(|e| AppError::wrap(ErrorCode::DataSerializeFailed, "序列化排名数据失败", e))?;
     atomic_write(&get_rankings_path(), &content)
+}
+
+/// 仅写入评分数据到 ratings.json
+pub fn write_ratings_only(ratings: &[Rating]) -> Result<(), AppError> {
+    let content = serde_json::to_string_pretty(ratings)
+        .map_err(|e| AppError::wrap(ErrorCode::DataSerializeFailed, "序列化评分数据失败", e))?;
+    atomic_write(&get_ratings_path(), &content)
 }
 
 /// 读取设置

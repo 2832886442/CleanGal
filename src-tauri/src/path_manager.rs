@@ -356,6 +356,11 @@ pub fn rankings_file() -> PathBuf {
     data_root().join("rankings.json")
 }
 
+/// 八维评分数据文件路径
+pub fn ratings_file() -> PathBuf {
+    data_root().join("ratings.json")
+}
+
 /// 自定义分类数据文件路径
 pub fn categories_file() -> PathBuf {
     data_root().join("categories.json")

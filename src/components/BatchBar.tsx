@@ -3,7 +3,7 @@ import { useGame } from '../hooks/useGameData';
 import { escapeHtml } from '../utils';
 import Icon from './Icon';
 
-export default function BatchBar({ onApply }: { onApply: (category: string) => void }) {
+export default function BatchBar({ onApply, onDelete }: { onApply: (category: string) => void; onDelete: () => void }) {
   const { state, dispatch, getFilteredGames, getCategories } = useGame();
   const filtered = useMemo(() => getFilteredGames(), [getFilteredGames]);
   const categories = useMemo(() => getCategories(), [getCategories]);
@@ -41,6 +41,13 @@ export default function BatchBar({ onApply }: { onApply: (category: string) => v
           <Icon name="check" size={13} /> 应用
         </button>
       </div>
+      <button
+        className="btn btn-sm btn-danger"
+        onClick={onDelete}
+        disabled={state.selectedIds.length === 0}
+      >
+        <Icon name="trash-2" size={13} /> 删除
+      </button>
       <button className="btn btn-sm" onClick={() => dispatch({ type: 'EXIT_BATCH' })}>
         <Icon name="x" size={13} /> 取消
       </button>

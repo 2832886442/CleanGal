@@ -13,6 +13,17 @@ export default defineConfig(async () => ({
             "@": path.resolve(__dirname, "./src"),
         },
     },
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    'react-vendor': ['react', 'react-dom'],
+                    'vue-vendor': ['vue'],
+                    'tauri-vendor': ['@tauri-apps/api', '@tauri-apps/plugin-opener'],
+                },
+            },
+        },
+    },
     server: {
         port: 1420,
         strictPort: true,

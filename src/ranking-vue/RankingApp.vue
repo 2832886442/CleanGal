@@ -57,7 +57,17 @@
       <div v-else ref="rankingMainRef" class="ranking-main">
         <div class="ranking-header-bar">
           <h3>{{ selected.name }}</h3>
-          <span class="ranking-level-count">{{ selected.levels.length }}个等级</span>
+          <div class="ranking-header-actions">
+            <span class="ranking-level-count">{{ selected.levels.length }}个等级</span>
+            <button class="btn btn-secondary btn-sm" @click="exportRankingImage" :disabled="exporting">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              {{ exporting ? '导出中...' : '导出图片' }}
+            </button>
+          </div>
         </div>
 
         <!-- Tiers -->
@@ -105,7 +115,7 @@
           <div class="ranking-tier-rows">
             <div v-for="(level, idx) in selected.levels" :key="level.level" class="ranking-tier-row"
               :data-level-color="level.color || '#9ca3af'" :data-level-level="level.level">
-              <div class="ranking-tier-items" @wheel="onTierWheel">
+              <div class="ranking-tier-items">
                 <div v-if="getGames(level).length === 0" class="ranking-tier-empty">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="M12 5v14M19 12l-7 7-7-7" />
@@ -389,6 +399,9 @@
           <path v-if="item.icon === 'trash-2'"
             d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
           <path v-if="item.icon === 'edit'" d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+          <path v-if="item.icon === 'download'" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline v-if="item.icon === 'download'" points="7 10 12 15 17 10" />
+          <line v-if="item.icon === 'download'" x1="12" y1="15" x2="12" y2="3" />
         </svg>
         <span>{{ item.label }}</span>
       </button>
@@ -467,6 +480,7 @@ const bgmInputRef = ref(null);
 const renameInputRef = ref(null);
 const contextMenu = ref({ x: 0, y: 0, items: [] });
 const showContextMenu = ref(false);
+const exporting = ref(false);
 
 // 重命名相关状态
 const showRenameModal = ref(false);
@@ -769,6 +783,63 @@ async function doRename() {
   } catch (e) { toast('error', e.toString()); }
 }
 
+async function exportRankingImage() {
+  if (!selected.value || !rankingMainRef.value || exporting.value) return;
+
+  exporting.value = true;
+  try {
+    // 创建一个克隆节点用于导出，避免影响原界面
+    const tiersElement = rankingMainRef.value.querySelector('.ranking-tiers');
+    if (!tiersElement) {
+      toast('error', '未找到排名内容');
+      return;
+    }
+
+    // 先滚动到顶部，确保完整渲染
+    const mainEl = rankingMainRef.value;
+    const prevScrollTop = mainEl.scrollTop;
+    mainEl.scrollTop = 0;
+
+    await nextTick();
+    // 等待一帧确保渲染完成
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
+    const { default: html2canvas } = await import('html2canvas');
+    const canvas = await html2canvas(tiersElement, {
+      backgroundColor: null,
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+
+    // 恢复滚动位置
+    mainEl.scrollTop = prevScrollTop;
+
+    const dataUrl = canvas.toDataURL('image/png');
+
+    // 调用后端保存文件对话框
+    const fileName = `${selected.value.name}_排名.png`;
+    const savePath = await invoke('save_file_dialog', {
+      title: '导出排名图片',
+      defaultName: fileName,
+      extensions: ['png'],
+    });
+
+    if (savePath) {
+      await invoke('save_image_base64', {
+        filePath: savePath,
+        dataUri: dataUrl,
+      });
+      toast('success', `排名图片已导出到: ${savePath}`);
+    }
+  } catch (e) {
+    console.error('导出排名图片失败:', e);
+    toast('error', '导出失败: ' + (e?.toString() || ''));
+  } finally {
+    exporting.value = false;
+  }
+}
+
 function handleSidebarContextMenu(e) {
   contextMenu.value = {
     x: e.clientX,
@@ -791,6 +862,10 @@ function handleRankingContextMenu(e, r) {
       label: '重命名',
       icon: 'edit',
       onClick: () => { startRename(r); showContextMenu.value = false; }
+    }, {
+      label: '导出图片',
+      icon: 'download',
+      onClick: () => { selectRanking(r); showContextMenu.value = false; nextTick(() => exportRankingImage()); }
     }, {
       label: '删除排名',
       icon: 'trash-2',
@@ -906,14 +981,6 @@ function applyUpdate(updated) {
     bridgeState.rankings = [...rankings.value];
   }
   nextTick(() => loadVirtualGameCovers());
-}
-
-/* ---------- 滚轮横向滚动 ---------- */
-function onTierWheel(e) {
-  if (e.deltaY !== 0) {
-    e.preventDefault();
-    e.currentTarget.scrollLeft += e.deltaY * 0.5;
-  }
 }
 
 /* ---------- DRAG & DROP ============ */

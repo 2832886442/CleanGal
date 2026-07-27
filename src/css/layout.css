@@ -25,6 +25,64 @@
   flex-shrink: 0;
   user-select: none;
   z-index: 10;
+  transition: width var(--transition), padding var(--transition), opacity var(--transition);
+  overflow: hidden;
+}
+
+/* 侧边栏收起状态 */
+.app.sidebar-collapsed .sidebar {
+  width: 0;
+  padding: 0;
+  border-right: none;
+  opacity: 0;
+}
+
+/* 切换按钮触发区域 */
+.sidebar-toggle-zone {
+  position: absolute;
+  top: 0;
+  left: var(--w-sidebar);
+  width: 24px;
+  height: 100%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: left var(--transition);
+}
+
+.app.sidebar-collapsed .sidebar-toggle-zone {
+  left: 0;
+  transform: translateX(0);
+}
+
+/* 切换按钮 */
+.sidebar-toggle {
+  width: 20px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-default);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast), background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.sidebar-toggle.visible {
+  opacity: 0.6;
+  transform: translateX(0);
+}
+
+.sidebar-toggle:hover {
+  opacity: 1;
+  color: var(--text-primary);
 }
 
 .sidebar-logo {

@@ -12,7 +12,7 @@ mod settings;
 mod utils;
 
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, TrayIconBuilder};
 use tauri::{Emitter, Manager};
 
 #[cfg(target_os = "windows")]
@@ -168,6 +168,8 @@ pub fn run() {
             commands::scan_folder,
             commands::get_running_games,
             commands::open_file_dialog,
+            commands::save_file_dialog,
+            commands::save_image_base64,
             commands::copy_cover,
             commands::kill_game,
             commands::backup_data,
@@ -178,6 +180,7 @@ pub fn run() {
             commands::set_startup,
             commands::check_startup,
             commands::batch_update_category,
+            commands::batch_delete_games,
             commands::get_custom_categories,
             commands::update_custom_categories,
             commands::quick_update_status,
@@ -216,6 +219,10 @@ pub fn run() {
             commands::delete_rank_level,
             commands::clear_rank_level,
             commands::update_rank_level,
+            commands::get_ratings,
+            commands::create_rating,
+            commands::update_rating,
+            commands::delete_rating,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -287,6 +294,24 @@ pub fn run() {
                             std::process::exit(0);
                         }
                         _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let tauri::tray::TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            ..
+                        } = event
+                        {
+                            log::debug!("托盘图标左键点击");
+                            let app = tray.app_handle();
+                            if let Some(window) = app.get_webview_window("main") {
+                                window
+                                    .show()
+                                    .unwrap_or_else(|e| log::warn!("显示窗口失败: {}", e));
+                                window
+                                    .set_focus()
+                                    .unwrap_or_else(|e| log::warn!("设置窗口焦点失败: {}", e));
+                            }
+                        }
                     })
                     .build(&app_handle_clone)
                 {

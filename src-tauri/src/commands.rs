@@ -366,6 +366,49 @@ pub fn open_file_dialog(
     }
 }
 
+/// 保存文件对话框
+#[tauri::command]
+pub fn save_file_dialog(
+    title: Option<String>,
+    default_name: Option<String>,
+    extensions: Option<Vec<String>>,
+) -> Result<Option<String>, String> {
+    let mut dialog = FileDialog::new();
+    if let Some(t) = title {
+        dialog = dialog.set_title(&t);
+    }
+    if let Some(name) = default_name {
+        dialog = dialog.set_file_name(&name);
+    }
+    if let Some(exts) = extensions {
+        let ext_refs: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
+        if !ext_refs.is_empty() {
+            dialog = dialog.add_filter("", &ext_refs);
+        }
+    }
+    match dialog.save_file() {
+        Some(path) => Ok(Some(path.to_string_lossy().to_string())),
+        None => Ok(None),
+    }
+}
+
+/// 保存 base64 图片到文件
+#[tauri::command]
+pub fn save_image_base64(file_path: String, data_uri: String) -> Result<(), String> {
+    use std::io::Write;
+    let base64_data = if data_uri.contains(',') {
+        data_uri.splitn(2, ',').nth(1).unwrap_or("")
+    } else {
+        &data_uri
+    };
+    let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, base64_data)
+        .map_err(|e| format!("Base64解码失败: {}", e))?;
+    let mut file = std::fs::File::create(&file_path).map_err(|e| format!("创建文件失败: {}", e))?;
+    file.write_all(&bytes)
+        .map_err(|e| format!("写入文件失败: {}", e))?;
+    Ok(())
+}
+
 /// 复制封面图片到程序数据目录，返回文件名
 #[tauri::command]
 pub async fn copy_cover(source_path: String, game_id: String) -> Result<String, String> {
@@ -648,6 +691,38 @@ pub async fn batch_update_category(
         data_store::write_games_only(&data.games)?;
         update_cache(&data);
         info!("批量移动 {} 个游戏到分类: {}", count, category);
+        Ok(data)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+/// 批量删除游戏
+#[tauri::command]
+pub async fn batch_delete_games(game_ids: Vec<String>) -> Result<AppData, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<AppData, AppError> {
+        let mut data = get_cached_games()?;
+        let ids_set: std::collections::HashSet<&str> = game_ids.iter().map(|s| s.as_str()).collect();
+        
+        // 删除封面文件
+        for game in data.games.iter().filter(|g| ids_set.contains(g.id.as_str())) {
+            crate::path_manager::delete_cover(&game.cover);
+        }
+        
+        let count_before = data.games.len();
+        data.games.retain(|g| !ids_set.contains(g.id.as_str()));
+        let deleted_count = count_before - data.games.len();
+        
+        data_store::write_games_only(&data.games)?;
+        update_cache(&data);
+        
+        info!("批量删除 {} 个游戏", deleted_count);
         Ok(data)
     })
     .await
@@ -1990,6 +2065,169 @@ pub async fn update_rank_level(
         data_store::write_rankings_only(&data.rankings)?;
         update_cache(&data);
         Ok(result)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+/* ---------- 八维评分 ---------- */
+
+#[tauri::command]
+pub async fn get_ratings() -> Result<Vec<crate::models::Rating>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let data = get_cached_games()?;
+        Ok(data.ratings)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+#[tauri::command]
+pub async fn create_rating(
+    game_id: String,
+    game_name: String,
+    art: u8,
+    story: u8,
+    music: u8,
+    character: u8,
+    route: u8,
+    system: u8,
+    voice: u8,
+    replay_value: u8,
+    overall: f32,
+    recommend: String,
+    play_status: String,
+    spoiler_level: String,
+    short_summary: Option<String>,
+    full_review: Option<String>,
+    cover: Option<String>,
+) -> Result<crate::models::Rating, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<crate::models::Rating, AppError> {
+        let id = utils::generate_id();
+        let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let rating = crate::models::Rating {
+            id,
+            game_id,
+            game_name,
+            art: art.min(10),
+            story: story.min(10),
+            music: music.min(10),
+            character: character.min(10),
+            route: route.min(10),
+            system: system.min(10),
+            voice: voice.min(10),
+            replay_value: replay_value.min(10),
+            overall: overall.max(0.0).min(10.0),
+            recommend,
+            play_status,
+            spoiler_level,
+            short_summary: short_summary.unwrap_or_default(),
+            full_review: full_review.unwrap_or_default(),
+            cover: cover.unwrap_or_default(),
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        let mut data = get_cached_games()?;
+        data.ratings.push(rating.clone());
+        data_store::write_ratings_only(&data.ratings)?;
+        update_cache(&data);
+        Ok(rating)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+#[tauri::command]
+pub async fn update_rating(
+    id: String,
+    art: u8,
+    story: u8,
+    music: u8,
+    character: u8,
+    route: u8,
+    system: u8,
+    voice: u8,
+    replay_value: u8,
+    overall: f32,
+    recommend: String,
+    play_status: String,
+    spoiler_level: String,
+    short_summary: Option<String>,
+    full_review: Option<String>,
+    cover: Option<String>,
+) -> Result<crate::models::Rating, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<crate::models::Rating, AppError> {
+        let mut data = get_cached_games()?;
+        let idx = data
+            .ratings
+            .iter()
+            .position(|r| r.id == id)
+            .ok_or_else(|| AppError::new(ErrorCode::GameNotFound, "评分不存在"))?;
+        let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let mut updated = data.ratings[idx].clone();
+        updated.art = art.min(10);
+        updated.story = story.min(10);
+        updated.music = music.min(10);
+        updated.character = character.min(10);
+        updated.route = route.min(10);
+        updated.system = system.min(10);
+        updated.voice = voice.min(10);
+        updated.replay_value = replay_value.min(10);
+        updated.overall = overall.max(0.0).min(10.0);
+        updated.recommend = recommend;
+        updated.play_status = play_status;
+        updated.spoiler_level = spoiler_level;
+        updated.short_summary = short_summary.unwrap_or_default();
+        updated.full_review = full_review.unwrap_or_default();
+        if let Some(c) = cover {
+            updated.cover = c;
+        }
+        updated.updated_at = now;
+        data.ratings[idx] = updated.clone();
+        data_store::write_ratings_only(&data.ratings)?;
+        update_cache(&data);
+        Ok(updated)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        Err(AppError::new(
+            ErrorCode::InternalError,
+            format!("任务执行失败: {}", e),
+        ))
+    })
+    .map_err(to_frontend_error)
+}
+
+#[tauri::command]
+pub async fn delete_rating(id: String) -> Result<Vec<crate::models::Rating>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<crate::models::Rating>, AppError> {
+        let mut data = get_cached_games()?;
+        let count_before = data.ratings.len();
+        data.ratings.retain(|r| r.id != id);
+        if data.ratings.len() == count_before {
+            return Err(AppError::new(ErrorCode::GameNotFound, "评分不存在"));
+        }
+        data_store::write_ratings_only(&data.ratings)?;
+        update_cache(&data);
+        Ok(data.ratings)
     })
     .await
     .unwrap_or_else(|e| {

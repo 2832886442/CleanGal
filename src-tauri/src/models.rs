@@ -65,6 +65,49 @@ pub struct BangumiFillData {
     pub date: String,
 }
 
+/// 八维评分
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct Rating {
+    pub id: String,
+    pub game_id: String,
+    pub game_name: String,
+    /// 画面
+    pub art: u8,
+    /// 剧情
+    pub story: u8,
+    /// 音乐
+    pub music: u8,
+    /// 角色
+    pub character: u8,
+    /// 分支
+    pub route: u8,
+    /// 系统
+    pub system: u8,
+    /// 配音
+    pub voice: u8,
+    /// 重玩价值
+    pub replay_value: u8,
+    /// 总体评分 (0-10)
+    pub overall: f32,
+    /// 推荐程度: strong_no | no | neutral | yes | strong_yes
+    pub recommend: String,
+    /// 游玩状态: not_started | in_progress | finished_one | finished_main | finished_all | dropped
+    pub play_status: String,
+    /// 剧透程度: none | portion | serious
+    pub spoiler_level: String,
+    /// 简评
+    #[serde(default)]
+    pub short_summary: String,
+    /// 详细评价
+    #[serde(default)]
+    pub full_review: String,
+    /// 封面（Bangumi 临时游戏保存 base64，本地游戏留空从文件读取）
+    #[serde(default)]
+    pub cover: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 /// 应用主数据
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AppData {
@@ -73,6 +116,8 @@ pub struct AppData {
     pub rankings: Vec<Ranking>,
     #[serde(default)]
     pub custom_categories: Vec<String>,
+    #[serde(default)]
+    pub ratings: Vec<Rating>,
 }
 
 /// 应用设置
